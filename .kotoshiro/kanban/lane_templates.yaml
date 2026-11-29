@@ -11,6 +11,23 @@ templates:
       - title: 確認
       - title: リリース
       - title: 完了
+  # requirement-change: ボードを作った直後に行うこと
+  #
+  # Kanban は、laneTaskCapability から作るボタンの名前を「Run Task」に固定する。
+  # この YAML ではボタンの名前を指定できない（laneEvents を書くとボードを作れなくなる）。
+  # ボードを作ったら、各レーンのレーン設定を開き、「Register Skills」でボタンの名前を次のとおりに直す。
+  # 作成済みのボードは、この YAML を変えても書き換わらない。同じ方法で、名前と説明文を直す。
+  #
+  #   要件登録               -> 要件の整理を相談する
+  #   目的と改修対象の照合   -> 変える画面が目的に合うか確かめる
+  #   KPIと測定の確定        -> 成果の測り方を相談する
+  #   性能リスクの見積もり   -> 表示の速さへの影響を確かめる
+  #   UI実装                 -> 試作画面を作る
+  #   UIプロトタイプ確認     -> 試作画面の確認を進める
+  #   検討内容まとめ         -> 検討結果をまとめる
+  #
+  # 各レーンの description は、画面に表示され、Cardbot のプロンプトにも差し込まれる。
+  # ボタンを押すと何が起こるかを、要件定義の担当者に向けた言葉で書く。
   requirement-change:
     title: Requirement change (decomposed)
     description: Seven-lane workflow for light requirement changes. Each lane runs one stage; acsTags name the stage.
@@ -19,7 +36,7 @@ templates:
         allowCardCreate: true
         codingAgent: claude-code
         model: claude-opus-5
-        description: ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。
+        description: ボタンを押すと、Cardbot が改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。
         acsTags: [rc-intake]
         laneTaskCapability: rc-intake
         completionCapability: rc-intake-proceed
@@ -28,7 +45,7 @@ templates:
         allowCardCreate: false
         codingAgent: claude-code
         model: claude-opus-5
-        description: 目的の指標と改修対象の画面を画面遷移・統計に照らし、対象を確定する。
+        description: ボタンを押すと、変えたい画面が目的に合っているかを Cardbot が調べ、より効果のありそうな画面があればご提案します。
         acsTags: [rc-target-fit]
         laneTaskCapability: rc-target-fit
         completionCapability: rc-target-fit-proceed
@@ -37,7 +54,7 @@ templates:
         allowCardCreate: false
         codingAgent: claude-code
         model: claude-opus-5
-        description: KPI の現状値・目標・測定方法・期間を提案し、ヒトの合意を記録する。
+        description: ボタンを押すと、成果を測る指標について、現在の数値・目標・測り方・測る期間の案を Cardbot がお出しします。
         acsTags: [rc-kpi]
         laneTaskCapability: rc-kpi
         completionCapability: rc-kpi-proceed
@@ -46,7 +63,7 @@ templates:
         allowCardCreate: false
         codingAgent: claude-code
         model: claude-opus-5
-        description: 確定した改修対象について性能観点（呼び出し・データ量・ピーク・共通部品）を見積もる。
+        description: ボタンを押すと、この改修で画面の表示が遅くならないかを Cardbot が見積もり、心配な点があればお知らせします。
         acsTags: [rc-perf]
         laneTaskCapability: rc-perf
         completionCapability: rc-perf-proceed
@@ -55,7 +72,7 @@ templates:
         allowCardCreate: false
         codingAgent: claude-code
         model: claude-opus-5
-        description: ソースの修正案とプロトタイプ画面案を作り、i1・i2 を確かめ直す。
+        description: ボタンを押すと、ここまでに決めた内容で、Cardbot が変更の案と試作画面を作ります。数分かかります。
         acsTags: [rc-ui-impl]
         laneTaskCapability: rc-ui-impl
         completionCapability: rc-ui-impl-proceed
@@ -64,7 +81,7 @@ templates:
         allowCardCreate: false
         codingAgent: claude-code
         model: claude-opus-5
-        description: ヒトの追加指示を反映し、要件が変わる場合は構造化からのやり直しを提案する。
+        description: 試作画面へのご要望をコメントでお知らせください。ボタンを押すと、Cardbot がご要望を反映します。
         acsTags: [rc-ui-review]
         laneTaskCapability: rc-ui-review
         completionCapability: rc-ui-review-proceed
@@ -73,7 +90,7 @@ templates:
         allowCardCreate: false
         codingAgent: claude-code
         model: claude-opus-5
-        description: 決定ログから検討内容・方針・次工程への申し送りをまとめる。
+        description: ボタンを押すと、ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed

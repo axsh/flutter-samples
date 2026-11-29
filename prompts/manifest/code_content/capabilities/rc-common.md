@@ -5,7 +5,7 @@ id: rc-common
 uid: f3480c6a-43e2-4a0f-a5a8-3c597df23815
 title: "要件変更の共通の決まり"
 description: >-
-  決定ログの読み書き、観点の結果、前提の確かめ、やり直し、コミットの決まり。
+  決定ログの読み書き、観点の結果、前提の確かめ、やり直し、返信、コミットの決まり。
 body: inline
 tags:
   - rc-intake
@@ -18,12 +18,12 @@ tags:
 ---
 # 要件変更の共通の決まり
 
-段階の作業で共通して守る。段階ごとの手順は各段階の capability を読む。
+段階の作業で共通して守る。段階ごとの手順は各段階の capability を読む。作業の相手は要件定義の担当者である。以下「担当者」と書く。
 
 ## 決定ログ
 
 - パスは作業ツリーの `prompts/requirement-change/decision-log.yaml` に固定する。無ければ初回に作る。
-- カードの id は `tmp/cardbot/card-description.md` の frontmatter の `cardId` から読み、`card_id` に書く。読めなければ空のままヒトに報告する。
+- カードの id は `tmp/cardbot/card-description.md` の frontmatter の `cardId` から読み、`card_id` に書く。読めなければ空のままにする。担当者には尋ねない。
 - 初回の形:
 
 ```yaml
@@ -55,22 +55,40 @@ agreement: { decision: "", note: "", at: "" }
 runs: []
 ```
 
+- `proposals` の 1 行の形:
+
+```yaml
+proposals:
+  - item: kpi_name          # requirement または agreed の、どの項目への案か
+    text: "申込完了率"
+    reason: "目的（申込みを増やす）を直接測れるため"
+    status: proposed        # proposed | accepted | declined
+```
+
+- `requirement` と `agreed` の項目は、担当者の言葉か、担当者が受け入れた案（`status: accepted`）だけで埋める。Cardbot の推測で埋めない。
+- 担当者が断った案は消さず、`status: declined` にする。ジョブの開始時に `proposals` を読み、`proposed` のままの案はお返事を待っている案として扱い、同じ案を出し直さない。
 - 観点の結果は `ok`（問題なし）・`concern`（懸念あり）・`undeterminable`（判定不能）だけを使う。
 - 参照元の場所は設定から受け取る。本文に顧客データの場所や中身を書かない。
 - 参照元が無い・設定に無いときは `undeterminable` とし、足りない参照元を `evidence` に書く。数値や遷移を推測で作らない。
-- `concern` と `undeterminable` はヒトへの報告に必ず含める。
 
 ## 前提とやり直し
 
-- ジョブの開始時に決定ログを読む。この段階の前提の段階がすべて `status: done` でなければ作業しない。足りない段階の id をヒトに報告して終わる。`stale` は完了と扱わない。
+- ジョブの開始時に決定ログを読む。この段階の前提の段階がすべて `status: done` でなければ作業しない。どの工程に戻ればよいかと、その理由を、担当者に伝えて終わる。段階の id は見せず、その工程で決めること（例: 「改修する画面を決める工程」）で伝える。`stale` は完了と扱わない。
 - ある段階の結果を変えたら、その段階を前提にする後続（直接・間接）の `status` をすべて `stale` にする。
-- 同じ段階を再実行するときは、既存の結果を消さず、`runs` に 1 行足す。`trigger` は初回 `first`、前提の変化によるやり直し `upstream-change`、ヒトの修正によるやり直し `human-edit`。
-- ヒトの合意が要るのに未記録なら `status: needs-human` にして終わり、次のジョブで合意を記録して続ける。
+- 同じ段階を再実行するときは、既存の結果を消さず、`runs` に 1 行足す。`trigger` は初回 `first`、前提の変化によるやり直し `upstream-change`、担当者の修正によるやり直し `human-edit`。
+- 担当者の合意が要るのに未記録なら `status: needs-human` にして終わり、次のジョブで合意を記録して続ける。
+
+## 返信
+
+- 返信の書き方（役割、言葉づかい、項目の呼び方、返信の形）は、共通の決まり `rc-navigator` に従う。段階ごとの中身は、各段階の「担当者とのやり取り」に従う。
+- 観点 id ごとの結果と根拠、開発への細かい申し送りは、成果物と決定ログに残す。返信には要点だけを、担当者の業務への影響の言葉で書く。
+- `concern` と `undeterminable` は、返信で必ず伝える。`concern` は、お客さまにどう見えるかと、避ける方法の案を添える。`undeterminable` は、何があれば分かるかを平易に説明し、担当者がご存じのことがあれば教えていただけるかを尋ねる。
 
 ## コミット
 
-- 決定ログを書くたびに、`git add prompts/requirement-change/decision-log.yaml` を行い、ステージされたことを確かめる。ステージされていなければヒトに報告して終わる。その後 `git commit` と `git push` を行う。代わりのコミットには頼らない。
+- 決定ログを書くたびに、`git add prompts/requirement-change/decision-log.yaml` を行い、ステージされたことを確かめる。その後 `git commit` と `git push` を行う。代わりのコミットには頼らない。
+- ステージされていなければ、作業を止める。担当者には、検討の記録を保存できなかったことと、もう一度ボタンを押していただきたいことを伝える。担当者に、保存のための操作を頼まない。
 
 ## 統合の判断材料
 
-- 決定ログから、ヒトが内容を変えた回数（`agreement.decision` が `changed` または `rejected`）、後続のやり直しの回数（`runs[].trigger` が `upstream-change`）、待ち時間（ヒト待ちから `agreement.at` まで）、ジョブの回数（`runs` の件数）を数えられる形を崩さない。
+- 決定ログから、担当者が内容を変えた回数（`agreement.decision` が `changed` または `rejected`）、後続のやり直しの回数（`runs[].trigger` が `upstream-change`）、待ち時間（担当者のお返事待ちから `agreement.at` まで）、ジョブの回数（`runs` の件数）を数えられる形を崩さない。
