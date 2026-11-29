@@ -35,6 +35,16 @@ LANE_TITLES = [
     "UIプロトタイプ確認",
     "検討内容まとめ",
 ]
+LANE_DESCRIPTIONS = [
+    "ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。",
+    "目的の指標と改修対象の画面を画面遷移・統計に照らし、対象を確定する。",
+    "KPI の現状値・目標・測定方法・期間を提案し、ヒトの合意を記録する。",
+    "確定した改修対象について性能観点（呼び出し・データ量・ピーク・共通部品）を見積もる。",
+    "ソースの修正案とプロトタイプ画面案を作り、i1・i2 を確かめ直す。",
+    "ヒトの追加指示を反映し、要件が変わる場合は構造化からのやり直しを提案する。",
+    "決定ログから検討内容・方針・次工程への申し送りをまとめる。",
+]
+EXPECTED_MODEL = "claude-opus-5"
 GENERAL_TASK_TITLES = ["ドラフト", "調査", "実装中", "確認", "リリース", "完了"]
 STAGE_REQUIRES: dict[str, list[str]] = {
     "rc-intake": [],
@@ -271,6 +281,22 @@ def main() -> int:
                     "template-lanes",
                     tpl_rel,
                     f"codingAgent[{i}] want='claude-code' got={coding_agent!r}",
+                )
+            model = lane.get("model")
+            if model != EXPECTED_MODEL:
+                fail(
+                    failures,
+                    "template-lanes",
+                    tpl_rel,
+                    f"model[{i}] want={EXPECTED_MODEL!r} got={model!r}",
+                )
+            desc = lane.get("description")
+            if desc != LANE_DESCRIPTIONS[i]:
+                fail(
+                    failures,
+                    "template-lanes",
+                    tpl_rel,
+                    f"description[{i}] mismatch",
                 )
 
     gt = templates.get("general-task") or {}

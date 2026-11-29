@@ -102,7 +102,7 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
 ```
 
 *   **Logic（rule ごと）**:
-    *   `template-lanes`: `templates.requirement-change.lanes` がちょうど 7。各 `title` が `LANE_TITLES[i]`。`allowCardCreate` は先頭だけ true（欠落は false 扱い）。`nextLane` は i<6 なら `LANE_TITLES[i+1]`、最後は空（項目なし。文字列 `none` は不可）。各レーンの `codingAgent` が `claude-code`。
+    *   `template-lanes`: `templates.requirement-change.lanes` がちょうど 7。各 `title` が `LANE_TITLES[i]`。`allowCardCreate` は先頭だけ true（欠落は false 扱い）。`nextLane` は i<6 なら `LANE_TITLES[i+1]`、最後は空（項目なし。文字列 `none` は不可）。各レーンの `codingAgent` が `claude-code`、`model` が `claude-opus-5`、`description` が LANE_DESCRIPTIONS[i]。
     *   `general-task-unchanged`: `templates.general-task.lanes` の title 列が `GENERAL_TASK_TITLES` と一致。
     *   `lane-stage`: 各レーンの `acsTags` が長さ 1 で `STAGE_ORDER[i]`。`baseline` を含まない。`laneTaskCapability == STAGE_ORDER[i]`。各段階 id がちょうど 1 レーンに現れる。
     *   `lane-proceed`: 各レーンの `completionCapability == f"{stage}-proceed"`。その md が存在し、frontmatter の `id` がその値で、`tags` にその段階の id を含む。
@@ -185,6 +185,8 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
       - title: 要件登録
         allowCardCreate: true
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。
         acsTags: [rc-intake]
         laneTaskCapability: rc-intake
         completionCapability: rc-intake-proceed
@@ -192,6 +194,8 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
       - title: 目的と改修対象の照合
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 目的の指標と改修対象の画面を画面遷移・統計に照らし、対象を確定する。
         acsTags: [rc-target-fit]
         laneTaskCapability: rc-target-fit
         completionCapability: rc-target-fit-proceed
@@ -199,6 +203,8 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
       - title: KPIと測定の確定
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: KPI の現状値・目標・測定方法・期間を提案し、ヒトの合意を記録する。
         acsTags: [rc-kpi]
         laneTaskCapability: rc-kpi
         completionCapability: rc-kpi-proceed
@@ -206,6 +212,8 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
       - title: 性能リスクの見積もり
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 確定した改修対象について性能観点（呼び出し・データ量・ピーク・共通部品）を見積もる。
         acsTags: [rc-perf]
         laneTaskCapability: rc-perf
         completionCapability: rc-perf-proceed
@@ -213,6 +221,8 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
       - title: UI実装
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ソースの修正案とプロトタイプ画面案を作り、i1・i2 を確かめ直す。
         acsTags: [rc-ui-impl]
         laneTaskCapability: rc-ui-impl
         completionCapability: rc-ui-impl-proceed
@@ -220,6 +230,8 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
       - title: UIプロトタイプ確認
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ヒトの追加指示を反映し、要件が変わる場合は構造化からのやり直しを提案する。
         acsTags: [rc-ui-review]
         laneTaskCapability: rc-ui-review
         completionCapability: rc-ui-review-proceed
@@ -227,6 +239,8 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
       - title: 検討内容まとめ
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 決定ログから検討内容・方針・次工程への申し送りをまとめる。
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed

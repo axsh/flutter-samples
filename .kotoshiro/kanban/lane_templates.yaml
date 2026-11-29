@@ -18,6 +18,8 @@ templates:
       - title: 要件登録
         allowCardCreate: true
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。
         acsTags: [rc-intake]
         laneTaskCapability: rc-intake
         completionCapability: rc-intake-proceed
@@ -25,6 +27,8 @@ templates:
       - title: 目的と改修対象の照合
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 目的の指標と改修対象の画面を画面遷移・統計に照らし、対象を確定する。
         acsTags: [rc-target-fit]
         laneTaskCapability: rc-target-fit
         completionCapability: rc-target-fit-proceed
@@ -32,6 +36,8 @@ templates:
       - title: KPIと測定の確定
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: KPI の現状値・目標・測定方法・期間を提案し、ヒトの合意を記録する。
         acsTags: [rc-kpi]
         laneTaskCapability: rc-kpi
         completionCapability: rc-kpi-proceed
@@ -39,6 +45,8 @@ templates:
       - title: 性能リスクの見積もり
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 確定した改修対象について性能観点（呼び出し・データ量・ピーク・共通部品）を見積もる。
         acsTags: [rc-perf]
         laneTaskCapability: rc-perf
         completionCapability: rc-perf-proceed
@@ -46,6 +54,8 @@ templates:
       - title: UI実装
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ソースの修正案とプロトタイプ画面案を作り、i1・i2 を確かめ直す。
         acsTags: [rc-ui-impl]
         laneTaskCapability: rc-ui-impl
         completionCapability: rc-ui-impl-proceed
@@ -53,6 +63,8 @@ templates:
       - title: UIプロトタイプ確認
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ヒトの追加指示を反映し、要件が変わる場合は構造化からのやり直しを提案する。
         acsTags: [rc-ui-review]
         laneTaskCapability: rc-ui-review
         completionCapability: rc-ui-review-proceed
@@ -60,6 +72,8 @@ templates:
       - title: 検討内容まとめ
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 決定ログから検討内容・方針・次工程への申し送りをまとめる。
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed

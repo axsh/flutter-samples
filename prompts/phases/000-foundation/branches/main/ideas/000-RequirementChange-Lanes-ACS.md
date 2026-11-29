@@ -140,18 +140,19 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-c
 
 - **R1 テンプレート**: `.kotoshiro/kanban/lane_templates.yaml` に、テンプレート `requirement-change` を足す。レーンは次の 7 つで、この順に並べる。`general-task` は変えない。
 
-  | # | レーンの title | `acsTags` | `codingAgent` | `laneTaskCapability` | `completionCapability` | `nextLane` | カードの作成 |
-  | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-  | 1 | 要件登録 | `[rc-intake]` | `claude-code` | `rc-intake` | `rc-intake-proceed` | 目的と改修対象の照合 | できる |
-  | 2 | 目的と改修対象の照合 | `[rc-target-fit]` | `claude-code` | `rc-target-fit` | `rc-target-fit-proceed` | KPIと測定の確定 | できない |
-  | 3 | KPIと測定の確定 | `[rc-kpi]` | `claude-code` | `rc-kpi` | `rc-kpi-proceed` | 性能リスクの見積もり | できない |
-  | 4 | 性能リスクの見積もり | `[rc-perf]` | `claude-code` | `rc-perf` | `rc-perf-proceed` | UI実装 | できない |
-  | 5 | UI実装 | `[rc-ui-impl]` | `claude-code` | `rc-ui-impl` | `rc-ui-impl-proceed` | UIプロトタイプ確認 | できない |
-  | 6 | UIプロトタイプ確認 | `[rc-ui-review]` | `claude-code` | `rc-ui-review` | `rc-ui-review-proceed` | 検討内容まとめ | できない |
-  | 7 | 検討内容まとめ | `[rc-summary]` | `claude-code` | `rc-summary` | `rc-summary-proceed` | （書かない） | できない |
+  | # | レーンの title | `acsTags` | `codingAgent` | `model` | `laneTaskCapability` | `completionCapability` | `nextLane` | カードの作成 |
+  | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+  | 1 | 要件登録 | `[rc-intake]` | `claude-code` | `claude-opus-5` | `rc-intake` | `rc-intake-proceed` | 目的と改修対象の照合 | できる |
+  | 2 | 目的と改修対象の照合 | `[rc-target-fit]` | `claude-code` | `claude-opus-5` | `rc-target-fit` | `rc-target-fit-proceed` | KPIと測定の確定 | できない |
+  | 3 | KPIと測定の確定 | `[rc-kpi]` | `claude-code` | `claude-opus-5` | `rc-kpi` | `rc-kpi-proceed` | 性能リスクの見積もり | できない |
+  | 4 | 性能リスクの見積もり | `[rc-perf]` | `claude-code` | `claude-opus-5` | `rc-perf` | `rc-perf-proceed` | UI実装 | できない |
+  | 5 | UI実装 | `[rc-ui-impl]` | `claude-code` | `claude-opus-5` | `rc-ui-impl` | `rc-ui-impl-proceed` | UIプロトタイプ確認 | できない |
+  | 6 | UIプロトタイプ確認 | `[rc-ui-review]` | `claude-code` | `claude-opus-5` | `rc-ui-review` | `rc-ui-review-proceed` | 検討内容まとめ | できない |
+  | 7 | 検討内容まとめ | `[rc-summary]` | `claude-code` | `claude-opus-5` | `rc-summary` | `rc-summary-proceed` | （書かない） | できない |
 
-  - `acsTags` に `baseline` を書かない。`baseline` は本リポジトリの開発用の手順で、レーンのジョブには要らないためである。
-  - 7 レーンすべての `codingAgent` は `claude-code` にする。ユーザーが決めた（2026-11-29）。
+  - `acsTags` に `baseline` を書かない。`baseline` は本リポジトリの開発用の手順で、レーンのジョブには要らないためである。ジョブの ACS 選別は `acsTags` である。設定画面の「Agent Config Sets」は旧 `agentProfiles` を表示するため、対象リポジトリ由来のボードでは空に見えることがある。
+  - 7 レーンすべての `codingAgent` は `claude-code`、`model` は `claude-opus-5` にする。ユーザーが決めた（2026-11-29）。
+  - 各レーンに `description` を書く（レーン設定画面に表示される）。
   - 最後のレーンでは `nextLane` を書かない。Kanban は空を「次へ進めない」と解釈する。文字列 `none` はレーン名として解決され、`template next lane "none" not found` になる。
   - レーン数は 7 で始める。ユーザーが決めた（`backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316`）。レーンごとにヒトがボタンを押す回数が増えることは、障壁としない。
 
@@ -354,6 +355,8 @@ flowchart LR
       - title: 要件登録
         allowCardCreate: true
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。
         acsTags: [rc-intake]
         laneTaskCapability: rc-intake
         completionCapability: rc-intake-proceed
@@ -361,6 +364,8 @@ flowchart LR
       - title: 目的と改修対象の照合
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 目的の指標と改修対象の画面を画面遷移・統計に照らし、対象を確定する。
         acsTags: [rc-target-fit]
         laneTaskCapability: rc-target-fit
         completionCapability: rc-target-fit-proceed
@@ -368,6 +373,8 @@ flowchart LR
       - title: KPIと測定の確定
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: KPI の現状値・目標・測定方法・期間を提案し、ヒトの合意を記録する。
         acsTags: [rc-kpi]
         laneTaskCapability: rc-kpi
         completionCapability: rc-kpi-proceed
@@ -375,6 +382,8 @@ flowchart LR
       - title: 性能リスクの見積もり
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 確定した改修対象について性能観点（呼び出し・データ量・ピーク・共通部品）を見積もる。
         acsTags: [rc-perf]
         laneTaskCapability: rc-perf
         completionCapability: rc-perf-proceed
@@ -382,6 +391,8 @@ flowchart LR
       - title: UI実装
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ソースの修正案とプロトタイプ画面案を作り、i1・i2 を確かめ直す。
         acsTags: [rc-ui-impl]
         laneTaskCapability: rc-ui-impl
         completionCapability: rc-ui-impl-proceed
@@ -389,6 +400,8 @@ flowchart LR
       - title: UIプロトタイプ確認
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: ヒトの追加指示を反映し、要件が変わる場合は構造化からのやり直しを提案する。
         acsTags: [rc-ui-review]
         laneTaskCapability: rc-ui-review
         completionCapability: rc-ui-review-proceed
@@ -396,6 +409,8 @@ flowchart LR
       - title: 検討内容まとめ
         allowCardCreate: false
         codingAgent: claude-code
+        model: claude-opus-5
+        description: 決定ログから検討内容・方針・次工程への申し送りをまとめる。
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed
@@ -538,7 +553,7 @@ agreed:
 
 | rule | 確かめること | 要件 |
 | :--- | :--- | :--- |
-| `template-lanes` | `requirement-change` があり、7 つのレーンが R1 の順と title で並ぶ。最初のレーンだけがカードを作れる。`nextLane` が次のレーンの title で、最後は空（項目なし）である。各レーンの `codingAgent` が `claude-code` である | R1 |
+| `template-lanes` | `requirement-change` があり、7 つのレーンが R1 の順と title で並ぶ。最初のレーンだけがカードを作れる。`nextLane` が次のレーンの title で、最後は空（項目なし）である。各レーンの `codingAgent` が `claude-code`、`model` が `claude-opus-5`、`description` が空でない（R1 の文言と一致）である | R1 |
 | `general-task-unchanged` | `general-task` の 6 つのレーンの title と順が変わっていない | R1 |
 | `lane-stage` | 各レーンの `acsTags` が段階の id 1 つで、`laneTaskCapability` がそれと同じである。`baseline` を含まない。どの段階も、ちょうど 1 つのレーンに割り当てられている | R1、R10-5 |
 | `lane-proceed` | 各レーンの `completionCapability` が、そのレーンの段階の id に `-proceed` を付けたものである。その capability があり、その段階のタグを持つ | R1、R5-1、R5-2 |
