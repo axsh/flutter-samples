@@ -69,7 +69,7 @@
 
 ### Kanban 側の仕組み
 
-kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-agent-vm-image.md`、`docs/card-runtime-flow.md`。2026-11-29 に読んだ）から、次のことが分かっている。
+kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-card-jobs-and-handoff.md`、`docs/target-repo-agent-vm-image.md`、`docs/card-runtime-flow.md`、調査 `026-Target-Repo-FAQ-AutoCommit-LaneMove-Jobs-SelfCheck`。2026-11-29 に読んだ）から、次のことが分かっている。
 
 | 機能 | 出どころ | 動く場所 | Kanban の役割 |
 | :--- | :--- | :--- | :--- |
@@ -95,9 +95,26 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-a
 - `complete` のとき、レーンに `nextLane` があれば、UI が移動のボタンを出す。ヒトがそのボタンを押して確定する。
 - `incomplete` のとき、移動のボタンは出ない。ヒトは、通常のドラッグでカードを動かせる。
 
-**カードの動き**
+**ジョブの起動**
 
-- カードは、カード用のブランチの作業ツリーで動く。ジョブは、編集をコミットして push する。
+- カードがレーンに入っただけでは、ジョブは流れない。ジョブが流れるのは、ヒトが `@cardbot` を付けたコメントを書いたときか、アクションのボタンを押したときである。
+- `laneTaskCapability` は、アクションのボタンを常に表示する設定である。ヒトがボタンを押すと、その capability でジョブが流れる。
+
+**作業ツリーとコミット**
+
+- 作業ツリーは、カードごとに 1 つで、カード用のブランチにある。レーンを動かしても作り直されない。エージェントのセッションも、カードごとに保たれる。
+- ジョブが成功しても、Kanban は自動ではコミットしない。エージェント自身が add・commit・push することが期待されている。
+- Kanban は、ビルドの前に作業ツリーが汚れていると、代わりにコミットして push することがある。ただし、未追跡のファイルしか無いときは、この処理が起動しないことがある。`git add` してあれば、この処理がコミットする。
+- コミットに含まれるのは、sparse checkout の cone の内側のファイルだけである。受け渡しのファイルは、`prompts/…` のように、すでに checkout に含まれるパスの下に置くことが勧められている。
+- ジョブは、カードの id を環境変数では受け取れない。ジョブの開始時に書かれる `tmp/cardbot/card-description.md` の frontmatter の `cardId` から読める。
+
+**カードの移動の履歴**
+
+- レーンの移動は、履歴に記録されない。現在のレーンが上書きされるだけである。レーンの間の待ち時間を測るには、Kanban の外の記録が要る。
+
+**エージェントの自己確認（`*-completion`）**
+
+- Kanban も agent-runner も、この名前の skill を自動では呼ばない。エージェント向けの名前の慣習で、用意するかは任意である。
 
 ### 本リポジトリの現状
 
@@ -150,6 +167,7 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-a
   - `requirement-what`（どの画面にどんな改修か）と `requirement-why`（なぜ必要か）は、顧客の資料の要件観点である。
   - `a4` は `u2`・`u4` と同じ確認（基準値と測定方法があるか）なので、`rc-kpi` で 1 回だけ行う。
   - `i1` と `i2` は、`rc-perf` では要件からの見積もり、`rc-ui-impl` と `rc-ui-review` では修正案に対する確認である。顧客の資料には無い追加である。
+  - どの段階でも、ヒトはアクションのボタンを押すか、`@cardbot` を付けたコメントを書いて、ジョブを流す必要がある。表の「なし」は、それ以外の入力が要らないという意味である。
 
 - **R3 段階の依存**: 段階は、前提の段階が完了していて、その結果が古くなっていないときだけ行う。前提は次のとおりである。
 
@@ -204,8 +222,14 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-a
   5. ヒトの合意: 受け入れた、変えた、退けた、のどれかと、その内容、時刻。
   6. 段階の実行の履歴: 開始と終了の時刻、実行のきっかけ（初回、前提の変化によるやり直し、ヒトの修正によるやり直し）。
   7. 合意した KPI、基準値、測定方法、測定の期間。リリース後の効果測定に引き継ぐためである。
+  8. カードの id。複数のカードの決定ログを集計するときに、カードを見分けるためである。
 
-  決定ログは、カードのブランチの作業ツリーに置き、ジョブのコミットに含める。新しく作ったファイルがコミットに含まれるかは確かめていない（`backlog:d682d911-713f-4d24-83db-472c839c2558`）。
+  決定ログの置き方とコミットは、次のとおりにする。
+  1. カードのブランチの作業ツリーの、sparse checkout の cone の内側に置く。
+  2. 段階の capability は、決定ログを書くたびに、add・commit・push まで行う。Kanban の代わりのコミットには頼らない。未追跡のファイルしか無いと、その処理が起動しないことがあるためである。
+  3. 段階の capability は、add の後に決定ログがステージされたことを確かめる。ステージされなければ（cone の外にある場合など）、ヒトに報告する。
+
+  本リポジトリのカードで、cone がどの範囲になるかは確かめていない（`backlog:d682d911-713f-4d24-83db-472c839c2558`）。
 
 - **R7 観点の結果と参照元**:
   1. 観点の結果は、「問題なし」「懸念あり」「判定不能」の 3 つのどれかにする。
@@ -231,17 +255,22 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-a
   1. ヒトが内容を変えた回数: その段階の合意が「変えた」または「退けた」だった回数。
   2. 後続のやり直しの回数: その段階の結果が変わったことで、後の段階が古くなった回数。
   3. 待ち時間: その段階がヒト待ちになってから、合意までの時間。
+  4. ジョブの回数: その段階でジョブが流れた回数。ヒトがボタンを押すかコメントを書いた回数に当たる。
+
+  Kanban はレーンの移動を履歴に残さないので、時刻と回数は決定ログを正とする。
 
 - **R12 検査**: R1・R2・R3・R4・R5・R10 を確かめる検査スクリプトと、その自己試験を作り、`scripts/process/build.sh` から毎回流す。違反はすべて出し、終了コード 1 で終わる。前提（`python3`、PyYAML、`tt`）が無いときは、検査を飛ばさずに失敗にする。
 
 ### 任意要件
 
-- **O1 集計**: 複数のカードの決定ログから、R11 の 3 つの値を境目ごとに集計するスクリプト。統合の検討を始めるときまでに作ればよい。Kanban が保存する Soft proceed の結果（`incomplete` の回数など）を足すかは、そのときに決める。
+- **O1 集計**: 複数のカードの決定ログから、R11 の 4 つの値を境目ごとに集計するスクリプト。統合の検討を始めるときまでに作ればよい。Kanban が保存する Soft proceed の結果（`incomplete` の回数など）を足すかは、そのときに決める。
 
 ### 対象外
 
 - 統合版のテンプレート、4 段階を順に実行する手順、4 段階の条件をまとめる proceed の capability（`backlog:b70f9bf1-406b-4cf9-8aae-5fc2c1de1d88`）。
-- エージェントの自己確認の skill（`*-completion`）。段階の capability の「決定ログに書くこと」で足りるかを、分解版を動かしてから判断する。
+- エージェントの自己確認の skill（`*-completion`）。Kanban は自動では呼ばず、用意は任意である。段階の capability の「決定ログに書くこと」で足りるかを、分解版を動かしてから判断する。
+- Kanban にレーンの移動の履歴を足すこと。
+- Agent VM への `zip` と GLU の追加と、Agent VM の上での `flutter test` の確認（`backlog:494ae8fa-b3eb-44be-a393-fd5c8fb7fffe`）。
 - 参照元のデータそのもの（統計データ、画面遷移の知識 DB、ソースコードの有向グラフ、設計書 DB）の用意と、PoC 用の見本データの作成。
 - Kanban 側（kanban-demo）の変更。
 - `general-task` のレーンへの `acsTags` と `completionCapability` の付与。
@@ -279,9 +308,9 @@ sequenceDiagram
   participant K as Kanban
   participant J as ジョブ（段階の capability）
   participant E as 評価（proceed の capability）
-  H->>K: カードに指示を書く
+  H->>K: ボタンを押す、または @cardbot に指示を書く
   K->>J: ジョブを流す
-  J->>J: 決定ログを読み、続きを行い、決定ログを書く
+  J->>J: 決定ログを読み、続きを行い、決定ログを書いて commit と push をする
   J->>K: 返信のコメント
   K->>E: Soft proceed の評価を始める
   E->>K: complete または incomplete
@@ -452,10 +481,11 @@ tags:
 
 ### 4. 決定ログ
 
-カードのブランチの `docs/requirement-change/decision-log.yaml` に置く。カードごとにブランチが分かれるので、パスは固定にする。段階の capability は、決定ログを書いた後に `git add` まで行う。構造の概要は次のとおりである。
+カードのブランチの `prompts/requirement-change/decision-log.yaml` に置く。カードごとにブランチが分かれるので、パスは固定にする。`prompts/` の下にするのは、Kanban の文書が、cone の内側の例として `prompts/…` を挙げているためである。段階の capability は、決定ログを書くたびに add・commit・push まで行う。構造の概要は次のとおりである。
 
 ```yaml
 version: 1
+card_id: ""               # tmp/cardbot/card-description.md の frontmatter の cardId
 requirement:
   purpose: ""
   problem: ""
@@ -482,7 +512,8 @@ agreed:
 ```
 
 - YAML にするのは、評価のセッションが条件を項目の有無で確かめやすくするためである。ヒトへの報告は、段階の capability がこの内容から文章にして返す。
-- R11 の 3 つの値は、`agreement.decision`、`runs[].trigger`、`runs[]` の時刻と `agreement.at` から数える。Kanban がカードの移動の履歴を残すなら、待ち時間はそちらから取る（`backlog:e5768111-2ed4-4e68-8b2a-4b3cadee1d24`）。
+- R11 の 4 つの値は、`agreement.decision`、`runs[].trigger`、`runs[]` の時刻と `agreement.at`、`runs[]` の件数から数える。
+- 複数のカードの決定ログは、それぞれのカードのブランチにある。集計（O1）は、ブランチごとに決定ログを読む。
 
 ### 5. 検査スクリプト
 
@@ -518,15 +549,15 @@ agreed:
 
 | 点 | 仮の扱い | backlog |
 | :--- | :--- | :--- |
-| 新しく作った決定ログが、ジョブのコミットに含まれるか | 段階の capability が `git add` まで行う | `backlog:d682d911-713f-4d24-83db-472c839c2558` |
-| カードの移動の履歴（時刻を含む）が残るか。ヒトの指示がジョブを流すきっかけになる操作 | 段階の開始と終了の時刻を決定ログに書く | `backlog:e5768111-2ed4-4e68-8b2a-4b3cadee1d24` |
+| 本リポジトリのカードで、sparse checkout の cone がどの範囲になるか。`prompts/requirement-change/` が内側か | `prompts/` の下に置く。段階の capability が、ステージされたことを確かめる | `backlog:d682d911-713f-4d24-83db-472c839c2558` |
 | 参照元が PoC で用意されるか | 無い観点は「判定不能」と報告する | `backlog:17915259-ac4b-4f50-91a4-a374dee5b7f6` |
 | レーン数（7 か 6 か） | 7 とする | `backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316` |
 
-次の 2 つは、kanban-demo の文書で決着した。
+次の 3 つは、kanban-demo の文書で決着した。
 
 - `acsTags` の書き方（`backlog:07d507dc-651b-41f8-a781-99abde97d2cf`）。
 - `completionCapability` の書き方と、Soft proceed の評価の動作（`backlog:ba1e726b-016a-4f87-846b-8b41b4e86ba9`）。
+- カードの移動の履歴が残らないことと、ジョブを流す操作（`backlog:e5768111-2ed4-4e68-8b2a-4b3cadee1d24`）。
 
 ## 検証シナリオ (Verification Scenarios)
 
@@ -551,7 +582,7 @@ agreed:
    15. capability の本文に「次のレーンへ進める」と書くと、`rule=lane-independent` で失敗する。
    16. `general-task` のレーンを 1 つ消すと、`rule=general-task-unchanged` で失敗する。
 3. `tt prompt update --target cursor`、`--target codex`、`--target antigravity` を、タグを指定せずに流す。`.cursor/`・`.codex/`・`.agent/` に差分が出ない。
-4. （以下はユーザーが行う受け入れ）Kanban で `requirement-change` のテンプレートからボードを作る。7 つのレーンが R1 の順に並ぶ。
+4. （以下はユーザーが行う受け入れ）Kanban で `requirement-change` のテンプレートからボードを作る。7 つのレーンが R1 の順に並ぶ。以下の手順で、カードをレーンへ進めた後は、アクションのボタンを押してジョブを流す。ジョブのたびに、決定ログがカードのブランチにコミットされ、push される。
 5. 「要件登録」でカードを作り、「CVR を上げるため、申込画面のボタンの位置を変えたい」と入力する。AI は、目的、対象の画面、改修の内容を抽出し、解決したい課題と KPI の定義が足りないことを指摘する。Soft proceed の評価は `incomplete` になり、欠けている必須の項目が示される。移動のボタンは出ない。ヒトが補うと、次のジョブの後に評価が `complete` になり、「目的と改修対象の照合」へ移動するボタンが出る。
 6. ボタンでカードを「目的と改修対象の照合」へ進める。
    - 参照元がある場合: AI は、申込画面の流入が少なく、離脱が手前の画面に集中していることを示し（`a2`・`a3` が「懸念あり」）、手前の画面の改修を提案する。ヒトの合意が無いので、評価は `incomplete` になる。ヒトが対象の画面を手前の画面に変えるよう指示すると、次のジョブが合意を「変えた」と記録し、評価が `complete` になる。
@@ -562,7 +593,7 @@ agreed:
 10. カードを「UIプロトタイプ確認」へ進める。ヒトが「隣の画面にも同じボタンを置きたい」と指示する。対象の画面が変わるので、AI は要件の構造化からやり直すことを提案する。ヒトがカードを「要件登録」へドラッグで戻し、要件を直すと、`rc-target-fit` 以降の段階が「古い」になり、やり直しの履歴が残る。
 11. 順序を飛ばす場合を確かめる。手順 10 の後、ヒトが照合をやり直さずにカードを「UI実装」へドラッグする。AI は、前提の `rc-kpi` と `rc-perf` が古いことを報告し、修正案を作らない。評価は `incomplete` になる。
 12. やり直しの後、カードを「検討内容まとめ」まで進める。AI は、検討内容と方針、合意した KPI と測定方法、次工程への申し送りをまとめる。評価は `complete` になり、移動のボタンは出ない。
-13. 決定ログから、境目ごとの 3 つの値（ヒトが内容を変えた回数、後続のやり直しの回数、待ち時間）を数えられる。この例では、「目的と改修対象の照合」の後の境目で、ヒトが内容を変えた回数が 1 になる。
+13. 決定ログから、境目ごとの 4 つの値（ヒトが内容を変えた回数、後続のやり直しの回数、待ち時間、ジョブの回数）を数えられる。この例では、「目的と改修対象の照合」の後の境目で、ヒトが内容を変えた回数が 1 になる。
 
 ## テスト項目 (Testing for the Requirements)
 
