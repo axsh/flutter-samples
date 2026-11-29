@@ -245,14 +245,25 @@ def main() -> int:
                     f"allowCardCreate[{i}] want={want_allow} got={allow}",
                 )
             next_lane = lane.get("nextLane")
-            want_next = "none" if i == 6 else LANE_TITLES[i + 1]
-            if next_lane != want_next:
-                fail(
-                    failures,
-                    "template-lanes",
-                    tpl_rel,
-                    f"nextLane[{i}] want={want_next!r} got={next_lane!r}",
-                )
+            # Last lane: omit nextLane or leave empty. Literal "none" is NOT a
+            # Kanban sentinel (board.resolveTemplateTransition treats it as a title).
+            if i == 6:
+                if next_lane not in (None, ""):
+                    fail(
+                        failures,
+                        "template-lanes",
+                        tpl_rel,
+                        f"nextLane[{i}] want=empty got={next_lane!r}",
+                    )
+            else:
+                want_next = LANE_TITLES[i + 1]
+                if next_lane != want_next:
+                    fail(
+                        failures,
+                        "template-lanes",
+                        tpl_rel,
+                        f"nextLane[{i}] want={want_next!r} got={next_lane!r}",
+                    )
             coding_agent = lane.get("codingAgent")
             if coding_agent != "claude-code":
                 fail(

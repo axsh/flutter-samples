@@ -85,7 +85,7 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-c
 | `model` | 任意。使うモデル名 |
 | `laneTaskCapability` | レーンのジョブ（アクションのボタン）が使う capability または skill の id。文字列 1 つ |
 | `completionCapability` | Soft proceed が使う capability または skill の id。文字列 1 つ。`acsTags` で配られた ACS の中に無ければならない |
-| `nextLane` | 完了のときの移動先。ほかのレーンの title、`archive`、`none` のどれか |
+| `nextLane` | 完了のときの移動先。ほかのレーンの title、または `archive`。次へ進めないときは項目を書かない（空）。文字列 `none` はレーン名として扱われ、見つからず失敗する |
 | `laneEvents` | 上と同じ意味を、UI の情報を足して書く形。`type: completion` はレーンに 1 つまでで、評価は `skills` の最初の 1 つだけを使う |
 
 **Soft proceed の意味**
@@ -148,11 +148,11 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-c
   | 4 | 性能リスクの見積もり | `[rc-perf]` | `claude-code` | `rc-perf` | `rc-perf-proceed` | UI実装 | できない |
   | 5 | UI実装 | `[rc-ui-impl]` | `claude-code` | `rc-ui-impl` | `rc-ui-impl-proceed` | UIプロトタイプ確認 | できない |
   | 6 | UIプロトタイプ確認 | `[rc-ui-review]` | `claude-code` | `rc-ui-review` | `rc-ui-review-proceed` | 検討内容まとめ | できない |
-  | 7 | 検討内容まとめ | `[rc-summary]` | `claude-code` | `rc-summary` | `rc-summary-proceed` | `none` | できない |
+  | 7 | 検討内容まとめ | `[rc-summary]` | `claude-code` | `rc-summary` | `rc-summary-proceed` | （書かない） | できない |
 
   - `acsTags` に `baseline` を書かない。`baseline` は本リポジトリの開発用の手順で、レーンのジョブには要らないためである。
   - 7 レーンすべての `codingAgent` は `claude-code` にする。ユーザーが決めた（2026-11-29）。
-  - 最後のレーンの `nextLane` は `none` にする。まとめの後にカードをどうするかは、ヒトが決める。
+  - 最後のレーンでは `nextLane` を書かない。Kanban は空を「次へ進めない」と解釈する。文字列 `none` はレーン名として解決され、`template next lane "none" not found` になる。
   - レーン数は 7 で始める。ユーザーが決めた（`backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316`）。レーンごとにヒトがボタンを押す回数が増えることは、障壁としない。
 
 - **R2 段階の内容**: 7 つの段階は、次のことを行う。
@@ -399,7 +399,6 @@ flowchart LR
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed
-        nextLane: none
 ```
 
 `lane_templates.yaml` は Agent VM の定義ハッシュに入らないので、この変更で Repository definition 層のイメージは作り直しにならない。
@@ -539,7 +538,7 @@ agreed:
 
 | rule | 確かめること | 要件 |
 | :--- | :--- | :--- |
-| `template-lanes` | `requirement-change` があり、7 つのレーンが R1 の順と title で並ぶ。最初のレーンだけがカードを作れる。`nextLane` が次のレーンの title で、最後は `none` である。各レーンの `codingAgent` が `claude-code` である | R1 |
+| `template-lanes` | `requirement-change` があり、7 つのレーンが R1 の順と title で並ぶ。最初のレーンだけがカードを作れる。`nextLane` が次のレーンの title で、最後は空（項目なし）である。各レーンの `codingAgent` が `claude-code` である | R1 |
 | `general-task-unchanged` | `general-task` の 6 つのレーンの title と順が変わっていない | R1 |
 | `lane-stage` | 各レーンの `acsTags` が段階の id 1 つで、`laneTaskCapability` がそれと同じである。`baseline` を含まない。どの段階も、ちょうど 1 つのレーンに割り当てられている | R1、R10-5 |
 | `lane-proceed` | 各レーンの `completionCapability` が、そのレーンの段階の id に `-proceed` を付けたものである。その capability があり、その段階のタグを持つ | R1、R5-1、R5-2 |

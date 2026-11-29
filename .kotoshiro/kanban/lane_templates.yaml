@@ -63,4 +63,3 @@ templates:
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed
-        nextLane: none

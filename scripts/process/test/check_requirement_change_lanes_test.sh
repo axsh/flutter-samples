@@ -117,6 +117,16 @@ d["templates"]["requirement-change"]["lanes"][0]["nextLane"] = "KPIと測定の�
 p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
 PY'
 
+expect_fail_rule next-none-literal template-lanes \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+d["templates"]["requirement-change"]["lanes"][-1]["nextLane"] = "none"
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
 expect_fail_rule stage-order-bad stage-order \
   'python3 - <<'"'"'PY'"'"'
 import yaml

@@ -102,7 +102,7 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
 ```
 
 *   **Logic（rule ごと）**:
-    *   `template-lanes`: `templates.requirement-change.lanes` がちょうど 7。各 `title` が `LANE_TITLES[i]`。`allowCardCreate` は先頭だけ true（欠落は false 扱い）。`nextLane` は i<6 なら `LANE_TITLES[i+1]`、最後は `none`。各レーンの `codingAgent` が `claude-code`。
+    *   `template-lanes`: `templates.requirement-change.lanes` がちょうど 7。各 `title` が `LANE_TITLES[i]`。`allowCardCreate` は先頭だけ true（欠落は false 扱い）。`nextLane` は i<6 なら `LANE_TITLES[i+1]`、最後は空（項目なし。文字列 `none` は不可）。各レーンの `codingAgent` が `claude-code`。
     *   `general-task-unchanged`: `templates.general-task.lanes` の title 列が `GENERAL_TASK_TITLES` と一致。
     *   `lane-stage`: 各レーンの `acsTags` が長さ 1 で `STAGE_ORDER[i]`。`baseline` を含まない。`laneTaskCapability == STAGE_ORDER[i]`。各段階 id がちょうど 1 レーンに現れる。
     *   `lane-proceed`: 各レーンの `completionCapability == f"{stage}-proceed"`。その md が存在し、frontmatter の `id` がその値で、`tags` にその段階の id を含む。
@@ -230,7 +230,6 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed
-        nextLane: none
 ```
 
 ### ACS capabilities（共通）
