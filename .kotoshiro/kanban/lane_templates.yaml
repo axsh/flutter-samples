@@ -11,3 +11,56 @@ templates:
       - title: 確認
       - title: リリース
       - title: 完了
+  requirement-change:
+    title: Requirement change (decomposed)
+    description: Seven-lane workflow for light requirement changes. Each lane runs one stage; acsTags name the stage.
+    lanes:
+      - title: 要件登録
+        allowCardCreate: true
+        codingAgent: claude-code
+        acsTags: [rc-intake]
+        laneTaskCapability: rc-intake
+        completionCapability: rc-intake-proceed
+        nextLane: 目的と改修対象の照合
+      - title: 目的と改修対象の照合
+        allowCardCreate: false
+        codingAgent: claude-code
+        acsTags: [rc-target-fit]
+        laneTaskCapability: rc-target-fit
+        completionCapability: rc-target-fit-proceed
+        nextLane: KPIと測定の確定
+      - title: KPIと測定の確定
+        allowCardCreate: false
+        codingAgent: claude-code
+        acsTags: [rc-kpi]
+        laneTaskCapability: rc-kpi
+        completionCapability: rc-kpi-proceed
+        nextLane: 性能リスクの見積もり
+      - title: 性能リスクの見積もり
+        allowCardCreate: false
+        codingAgent: claude-code
+        acsTags: [rc-perf]
+        laneTaskCapability: rc-perf
+        completionCapability: rc-perf-proceed
+        nextLane: UI実装
+      - title: UI実装
+        allowCardCreate: false
+        codingAgent: claude-code
+        acsTags: [rc-ui-impl]
+        laneTaskCapability: rc-ui-impl
+        completionCapability: rc-ui-impl-proceed
+        nextLane: UIプロトタイプ確認
+      - title: UIプロトタイプ確認
+        allowCardCreate: false
+        codingAgent: claude-code
+        acsTags: [rc-ui-review]
+        laneTaskCapability: rc-ui-review
+        completionCapability: rc-ui-review-proceed
+        nextLane: 検討内容まとめ
+      - title: 検討内容まとめ
+        allowCardCreate: false
+        codingAgent: claude-code
+        acsTags: [rc-summary]
+        laneTaskCapability: rc-summary
+        completionCapability: rc-summary-proceed
+        nextLane: none

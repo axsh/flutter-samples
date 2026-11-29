@@ -81,6 +81,8 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-c
 | 項目 | 意味 |
 | :--- | :--- |
 | `acsTags` | タグの配列。例は `[baseline, sample]` で、`baseline` も明示して書く |
+| `codingAgent` | レーンのジョブが使うハーネス。`codex` または `claude-code` |
+| `model` | 任意。使うモデル名 |
 | `laneTaskCapability` | レーンのジョブ（アクションのボタン）が使う capability または skill の id。文字列 1 つ |
 | `completionCapability` | Soft proceed が使う capability または skill の id。文字列 1 つ。`acsTags` で配られた ACS の中に無ければならない |
 | `nextLane` | 完了のときの移動先。ほかのレーンの title、`archive`、`none` のどれか |
@@ -138,17 +140,18 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-c
 
 - **R1 テンプレート**: `.kotoshiro/kanban/lane_templates.yaml` に、テンプレート `requirement-change` を足す。レーンは次の 7 つで、この順に並べる。`general-task` は変えない。
 
-  | # | レーンの title | `acsTags` | `laneTaskCapability` | `completionCapability` | `nextLane` | カードの作成 |
-  | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-  | 1 | 要件登録 | `[rc-intake]` | `rc-intake` | `rc-intake-proceed` | 目的と改修対象の照合 | できる |
-  | 2 | 目的と改修対象の照合 | `[rc-target-fit]` | `rc-target-fit` | `rc-target-fit-proceed` | KPIと測定の確定 | できない |
-  | 3 | KPIと測定の確定 | `[rc-kpi]` | `rc-kpi` | `rc-kpi-proceed` | 性能リスクの見積もり | できない |
-  | 4 | 性能リスクの見積もり | `[rc-perf]` | `rc-perf` | `rc-perf-proceed` | UI実装 | できない |
-  | 5 | UI実装 | `[rc-ui-impl]` | `rc-ui-impl` | `rc-ui-impl-proceed` | UIプロトタイプ確認 | できない |
-  | 6 | UIプロトタイプ確認 | `[rc-ui-review]` | `rc-ui-review` | `rc-ui-review-proceed` | 検討内容まとめ | できない |
-  | 7 | 検討内容まとめ | `[rc-summary]` | `rc-summary` | `rc-summary-proceed` | `none` | できない |
+  | # | レーンの title | `acsTags` | `codingAgent` | `laneTaskCapability` | `completionCapability` | `nextLane` | カードの作成 |
+  | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+  | 1 | 要件登録 | `[rc-intake]` | `claude-code` | `rc-intake` | `rc-intake-proceed` | 目的と改修対象の照合 | できる |
+  | 2 | 目的と改修対象の照合 | `[rc-target-fit]` | `claude-code` | `rc-target-fit` | `rc-target-fit-proceed` | KPIと測定の確定 | できない |
+  | 3 | KPIと測定の確定 | `[rc-kpi]` | `claude-code` | `rc-kpi` | `rc-kpi-proceed` | 性能リスクの見積もり | できない |
+  | 4 | 性能リスクの見積もり | `[rc-perf]` | `claude-code` | `rc-perf` | `rc-perf-proceed` | UI実装 | できない |
+  | 5 | UI実装 | `[rc-ui-impl]` | `claude-code` | `rc-ui-impl` | `rc-ui-impl-proceed` | UIプロトタイプ確認 | できない |
+  | 6 | UIプロトタイプ確認 | `[rc-ui-review]` | `claude-code` | `rc-ui-review` | `rc-ui-review-proceed` | 検討内容まとめ | できない |
+  | 7 | 検討内容まとめ | `[rc-summary]` | `claude-code` | `rc-summary` | `rc-summary-proceed` | `none` | できない |
 
   - `acsTags` に `baseline` を書かない。`baseline` は本リポジトリの開発用の手順で、レーンのジョブには要らないためである。
+  - 7 レーンすべての `codingAgent` は `claude-code` にする。ユーザーが決めた（2026-11-29）。
   - 最後のレーンの `nextLane` は `none` にする。まとめの後にカードをどうするかは、ヒトが決める。
   - レーン数は 7 で始める。ユーザーが決めた（`backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316`）。レーンごとにヒトがボタンを押す回数が増えることは、障壁としない。
 
@@ -350,42 +353,49 @@ flowchart LR
     lanes:
       - title: 要件登録
         allowCardCreate: true
+        codingAgent: claude-code
         acsTags: [rc-intake]
         laneTaskCapability: rc-intake
         completionCapability: rc-intake-proceed
         nextLane: 目的と改修対象の照合
       - title: 目的と改修対象の照合
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-target-fit]
         laneTaskCapability: rc-target-fit
         completionCapability: rc-target-fit-proceed
         nextLane: KPIと測定の確定
       - title: KPIと測定の確定
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-kpi]
         laneTaskCapability: rc-kpi
         completionCapability: rc-kpi-proceed
         nextLane: 性能リスクの見積もり
       - title: 性能リスクの見積もり
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-perf]
         laneTaskCapability: rc-perf
         completionCapability: rc-perf-proceed
         nextLane: UI実装
       - title: UI実装
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-ui-impl]
         laneTaskCapability: rc-ui-impl
         completionCapability: rc-ui-impl-proceed
         nextLane: UIプロトタイプ確認
       - title: UIプロトタイプ確認
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-ui-review]
         laneTaskCapability: rc-ui-review
         completionCapability: rc-ui-review-proceed
         nextLane: 検討内容まとめ
       - title: 検討内容まとめ
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed
@@ -529,7 +539,7 @@ agreed:
 
 | rule | 確かめること | 要件 |
 | :--- | :--- | :--- |
-| `template-lanes` | `requirement-change` があり、7 つのレーンが R1 の順と title で並ぶ。最初のレーンだけがカードを作れる。`nextLane` が次のレーンの title で、最後は `none` である | R1 |
+| `template-lanes` | `requirement-change` があり、7 つのレーンが R1 の順と title で並ぶ。最初のレーンだけがカードを作れる。`nextLane` が次のレーンの title で、最後は `none` である。各レーンの `codingAgent` が `claude-code` である | R1 |
 | `general-task-unchanged` | `general-task` の 6 つのレーンの title と順が変わっていない | R1 |
 | `lane-stage` | 各レーンの `acsTags` が段階の id 1 つで、`laneTaskCapability` がそれと同じである。`baseline` を含まない。どの段階も、ちょうど 1 つのレーンに割り当てられている | R1、R10-5 |
 | `lane-proceed` | 各レーンの `completionCapability` が、そのレーンの段階の id に `-proceed` を付けたものである。その capability があり、その段階のタグを持つ | R1、R5-1、R5-2 |

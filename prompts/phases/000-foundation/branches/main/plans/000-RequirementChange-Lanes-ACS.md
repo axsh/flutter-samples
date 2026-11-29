@@ -14,7 +14,7 @@ None.
 
 | Requirement (from Spec) | Implementation Point (Section/File) |
 | :--- | :--- |
-| R1 テンプレート `requirement-change`（7 レーン、acsTags / laneTaskCapability / completionCapability / nextLane） | Proposed Changes > `.kotoshiro/kanban/lane_templates.yaml` |
+| R1 テンプレート `requirement-change`（7 レーン、codingAgent=claude-code / acsTags / laneTaskCapability / completionCapability / nextLane） | Proposed Changes > `.kotoshiro/kanban/lane_templates.yaml` |
 | R1 `general-task` を変えない | 同ファイルで既存ブロックを維持。検査 `general-task-unchanged` |
 | R2 段階の内容・観点の割り当て | 段階 capability 7 ファイル + `rc-perf-viewpoints.md`。検査 `viewpoint-coverage` |
 | R3 段階の依存・前提の確かめ | proceed の「前提の段階」と段階 capability「前提」。検査 `stage-order` / `stage-requires` |
@@ -102,7 +102,7 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
 ```
 
 *   **Logic（rule ごと）**:
-    *   `template-lanes`: `templates.requirement-change.lanes` がちょうど 7。各 `title` が `LANE_TITLES[i]`。`allowCardCreate` は先頭だけ true（欠落は false 扱い）。`nextLane` は i<6 なら `LANE_TITLES[i+1]`、最後は `none`。
+    *   `template-lanes`: `templates.requirement-change.lanes` がちょうど 7。各 `title` が `LANE_TITLES[i]`。`allowCardCreate` は先頭だけ true（欠落は false 扱い）。`nextLane` は i<6 なら `LANE_TITLES[i+1]`、最後は `none`。各レーンの `codingAgent` が `claude-code`。
     *   `general-task-unchanged`: `templates.general-task.lanes` の title 列が `GENERAL_TASK_TITLES` と一致。
     *   `lane-stage`: 各レーンの `acsTags` が長さ 1 で `STAGE_ORDER[i]`。`baseline` を含まない。`laneTaskCapability == STAGE_ORDER[i]`。各段階 id がちょうど 1 レーンに現れる。
     *   `lane-proceed`: 各レーンの `completionCapability == f"{stage}-proceed"`。その md が存在し、frontmatter の `id` がその値で、`tags` にその段階の id を含む。
@@ -184,42 +184,49 @@ PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
     lanes:
       - title: 要件登録
         allowCardCreate: true
+        codingAgent: claude-code
         acsTags: [rc-intake]
         laneTaskCapability: rc-intake
         completionCapability: rc-intake-proceed
         nextLane: 目的と改修対象の照合
       - title: 目的と改修対象の照合
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-target-fit]
         laneTaskCapability: rc-target-fit
         completionCapability: rc-target-fit-proceed
         nextLane: KPIと測定の確定
       - title: KPIと測定の確定
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-kpi]
         laneTaskCapability: rc-kpi
         completionCapability: rc-kpi-proceed
         nextLane: 性能リスクの見積もり
       - title: 性能リスクの見積もり
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-perf]
         laneTaskCapability: rc-perf
         completionCapability: rc-perf-proceed
         nextLane: UI実装
       - title: UI実装
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-ui-impl]
         laneTaskCapability: rc-ui-impl
         completionCapability: rc-ui-impl-proceed
         nextLane: UIプロトタイプ確認
       - title: UIプロトタイプ確認
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-ui-review]
         laneTaskCapability: rc-ui-review
         completionCapability: rc-ui-review-proceed
         nextLane: 検討内容まとめ
       - title: 検討内容まとめ
         allowCardCreate: false
+        codingAgent: claude-code
         acsTags: [rc-summary]
         laneTaskCapability: rc-summary
         completionCapability: rc-summary-proceed

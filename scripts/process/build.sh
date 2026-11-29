@@ -46,6 +46,7 @@ Usage: ./scripts/process/build.sh [OPTIONS]
 Builds the entire project and runs unit tests.
 Integration tests (under tests/) are excluded.
 Also validates form_app Android Gradle configuration (Flutter 3.50.1 minima).
+Also validates requirement-change Kanban lanes and rc-* ACS capabilities.
 
 Options:
   --help           Show this help message
@@ -165,6 +166,25 @@ check_form_app_android() {
 }
 
 # ============================================================
+# requirement-change lanes & ACS check (spec 000)
+# ============================================================
+check_requirement_change_lanes() {
+    step "requirement-change: lanes and ACS"
+
+    if ! bash "$PROJECT_ROOT/scripts/process/check_requirement_change_lanes.sh" --repo-root "$PROJECT_ROOT"; then
+        fail "requirement-change lanes check failed."
+        FAILED=true
+        return 1
+    fi
+    if ! bash "$PROJECT_ROOT/scripts/process/test/check_requirement_change_lanes_test.sh"; then
+        fail "requirement-change lanes self-test failed."
+        FAILED=true
+        return 1
+    fi
+    success "requirement-change lanes checks passed."
+}
+
+# ============================================================
 # Main
 # ============================================================
 main() {
@@ -178,6 +198,7 @@ main() {
 
     build_go
     check_form_app_android || true
+    check_requirement_change_lanes || true
 
     local elapsed=$(( SECONDS - start_time ))
     echo ""
