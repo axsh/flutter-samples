@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate requirement-change Kanban lanes and rc-* ACS entities (spec 000, 001)."""
+"""Validate requirement-change Kanban lanes and rc-* ACS entities (spec 000, 001, 002)."""
 from __future__ import annotations
 
 import argparse
@@ -35,18 +35,21 @@ LANE_TITLES = [
     "UIプロトタイプ確認",
     "検討内容まとめ",
 ]
-LANE_DESCRIPTIONS = [
-    "ボタンを押すと、Cardbot が改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。",
-    "ボタンを押すと、変えたい画面が目的に合っているかを Cardbot が調べ、より効果のありそうな画面があればご提案します。",
-    "ボタンを押すと、成果を測る指標について、現在の数値・目標・測り方・測る期間の案を Cardbot がお出しします。",
-    "ボタンを押すと、この改修で画面の表示が遅くならないかを Cardbot が見積もり、心配な点があればお知らせします。",
-    "ボタンを押すと、ここまでに決めた内容で、Cardbot が変更の案と試作画面を作ります。数分かかります。",
-    "試作画面へのご要望をコメントでお知らせください。ボタンを押すと、Cardbot がご要望を反映します。",
-    "ボタンを押すと、ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。",
+LANE_DESC_COMMON = (
+    "始めるときは、カードのボタンを押してください。"
+    "お返事は、コメントの先頭に @cardbot を付けて書いてください。"
+)
+LANE_DESC_PREFIXES = [
+    "この工程では、改修の目的、いまお困りのこと、変えたい画面と内容を決めます。まとめた内容をご了承いただくと、次へ進めます。",
+    "この工程では、どの画面を改修するかを決めます。改修する画面が決まると、次へ進めます。",
+    "この工程では、改修の成果を何で、いつ、どう測るかを決めます。現在の数値、目標、測り方、測る期間が決まると、次へ進めます。",
+    "この工程では、改修で画面の表示が遅くならないかを確かめます。心配な点が無いか、対応が決まると、次へ進めます。",
+    "この工程では、ここまでに決めた内容で、変更の案と試作画面を作ります。試作画面ができると、次へ進めます。",
+    "この工程では、試作画面をご覧いただき、直したい点を反映します。試作画面をご了承いただくと、次へ進めます。",
+    "この工程では、決めたことと、開発へ引き継ぐ内容をまとめます。まとめをご確認いただくと、完了です。",
 ]
-# Action button label and description per lane (spec 001 R8). Kanban cannot seed
-# these from YAML yet, so they are set by hand in Register Skills; the stage
-# capability title/description carry the same text as the copy source.
+LANE_DESCRIPTIONS = [f"{p} {LANE_DESC_COMMON}" for p in LANE_DESC_PREFIXES]
+# Action button label and description per lane (spec 001 R8 / 002 R1). Seeded via laneEvents.
 BUTTON_LABELS = [
     "要件の整理を相談する",
     "変える画面が目的に合うか確かめる",
@@ -64,6 +67,16 @@ BUTTON_DESCRIPTIONS = [
     "ここまでに決めた内容で、Cardbot が変更の案と試作画面を作ります。数分かかります。",
     "試作画面へのご要望を Cardbot が反映します。ご要望は、先にコメントでお知らせください。",
     "ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。",
+]
+# Agent-facing skill description (spec 002 R2). Must differ from BUTTON_DESCRIPTIONS.
+CAPABILITY_DESCRIPTIONS = [
+    "要件変更のカードで、担当者から改修の目的・困りごと・変えたい画面と内容を聞き取り、要件にまとめる。検討の記録がまだ無いとき、または聞き取りが終わっていないときに使う。",
+    "要件変更のカードで、変えたい画面が改修の目的に合うかを調べ、改修する画面を決める。聞き取りが終わり、改修する画面がまだ決まっていないときに使う。",
+    "要件変更のカードで、成果を測る指標の現在値・目標・測り方・測る期間を決める。改修する画面が決まり、成果の測り方がまだ決まっていないときに使う。",
+    "要件変更のカードで、改修が画面の表示の速さに与える影響を見積もる。成果の測り方が決まり、影響の見積もりがまだ無いときに使う。",
+    "要件変更のカードで、決まった内容から変更の案と試作画面を作る。影響の見積もりが終わり、試作画面がまだ無いとき、または作り直すときに使う。",
+    "要件変更のカードで、試作画面への担当者の要望を変更の案へ反映し、確認をもらう。試作画面があり、担当者の確認がまだ終わっていないときに使う。",
+    "要件変更のカードで、決まったことと開発へ引き継ぐ内容をまとめる。試作画面の確認が終わったときに使う。",
 ]
 EXPECTED_MODEL = "claude-opus-5"
 GENERAL_TASK_TITLES = ["ドラフト", "調査", "実装中", "確認", "リリース", "完了"]
@@ -114,11 +127,14 @@ NAVIGATOR_HEADINGS = [
     "相手",
     "目的",
     "ふるまい",
+    "カードの動き方",
     "言葉づかい",
     "項目の呼び方",
+    "工程とボタン",
     "返信の形",
     "コメントから始まったとき",
 ]
+STAGE_TABLE_HEADING = "工程とボタン"
 TERM_HEADING = "項目の呼び方"
 # Item id -> wording shown to the requirements owner (spec 001 R3-5).
 TERM_TABLE = [
@@ -159,6 +175,37 @@ TERM_ROW_RE = re.compile(r"^\|\s*`([a-z_]+)`\s*\|\s*(.+?)\s*\|\s*$", re.MULTILIN
 BULLET_ID_RE = re.compile(r"^-\s+`([^`]+)`\s*$", re.MULTILINE)
 BULLET_PLAIN_RE = re.compile(r"^-\s+([A-Za-z0-9_-]+)\s*$", re.MULTILINE)
 LANE_WORD_RE = re.compile(r"(?<![A-Za-z])lane(?![A-Za-z])", re.IGNORECASE)
+
+
+def lane_action_button(lane: dict) -> dict | None:
+    for ev in lane.get("laneEvents") or []:
+        if isinstance(ev, dict) and ev.get("type") == "action_button":
+            return ev
+    return None
+
+
+def lane_completion(lane: dict) -> dict | None:
+    for ev in lane.get("laneEvents") or []:
+        if isinstance(ev, dict) and ev.get("type") == "completion":
+            return ev
+    return None
+
+
+def parse_stage_table(section: str) -> list[tuple[str, str, str]]:
+    """Parse markdown rows | stage | button | next | from a section body."""
+    rows: list[tuple[str, str, str]] = []
+    for line in section.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        parts = [p.strip() for p in s.strip("|").split("|")]
+        if len(parts) != 3:
+            continue
+        if parts[0] in ("工程", ":---", "---") or parts[0].startswith(":"):
+            continue
+        rows.append((parts[0], parts[1], parts[2]))
+    return rows
+
 
 
 def fail(failures: list[str], rule: str, file: str, detail: str) -> None:
@@ -323,19 +370,32 @@ def check_button_text(
     tpl_rel: str,
     cap_rel: str,
     caps: dict[str, tuple[Path, dict, str]],
+    lanes: list,
 ) -> None:
-    """Rule button-text: button wording is in the template comment and the stage capabilities."""
-    tpl_path = root / tpl_rel
-    tpl_text = tpl_path.read_text(encoding="utf-8") if tpl_path.is_file() else ""
+    """Rule button-text: laneEvents button wording and agent-facing capability descriptions."""
     for i, stage in enumerate(STAGE_ORDER):
         label = BUTTON_LABELS[i]
-        desc = BUTTON_DESCRIPTIONS[i]
-        # The hand procedure for board creators lives in YAML comments.
-        comment_lines = [x for x in tpl_text.splitlines() if x.lstrip().startswith("#")]
-        if not any(label in x for x in comment_lines):
-            fail(failures, "button-text", tpl_rel, f"comment-missing-label[{i}]")
-        if not any(desc in x for x in comment_lines):
-            fail(failures, "button-text", tpl_rel, f"comment-missing-description[{i}]")
+        btn_desc = BUTTON_DESCRIPTIONS[i]
+        agent_desc = CAPABILITY_DESCRIPTIONS[i]
+        if i < len(lanes) and isinstance(lanes[i], dict):
+            action = lane_action_button(lanes[i])
+            if action is None:
+                fail(failures, "button-text", tpl_rel, f"missing-action-button[{i}]")
+            else:
+                if str(action.get("buttonLabel") or "") != label:
+                    fail(
+                        failures,
+                        "button-text",
+                        tpl_rel,
+                        f"buttonLabel[{i}] want={label!r} got={action.get('buttonLabel')!r}",
+                    )
+                if str(action.get("description") or "").strip() != btn_desc:
+                    fail(
+                        failures,
+                        "button-text",
+                        tpl_rel,
+                        f"event-description[{i}] mismatch",
+                    )
         if stage not in caps:
             continue
         rel = f"{cap_rel}/{stage}.md"
@@ -343,8 +403,112 @@ def check_button_text(
         if str(meta.get("title") or "") != label:
             fail(failures, "button-text", rel, f"title want={label!r} got={meta.get('title')!r}")
         got_desc = str(meta.get("description") or "").strip()
-        if got_desc != desc:
+        if got_desc == btn_desc:
+            fail(failures, "button-text", rel, "description-equals-button")
+        if got_desc != agent_desc:
             fail(failures, "button-text", rel, "description-mismatch")
+
+
+def check_lane_events(failures: list[str], tpl_rel: str, lanes: list) -> None:
+    """Rule lane-events: each requirement-change lane has R1-shaped laneEvents."""
+    if len(lanes) != 7:
+        return
+    for i, lane in enumerate(lanes):
+        if not isinstance(lane, dict):
+            fail(failures, "lane-events", tpl_rel, f"lane[{i}] not-a-map")
+            continue
+        for key in ("laneTaskCapability", "completionCapability", "kickoffCapability"):
+            if key in lane:
+                fail(failures, "lane-events", tpl_rel, f"shorthand-present[{i}] key={key}")
+        events = lane.get("laneEvents")
+        if not isinstance(events, list) or len(events) != 2:
+            fail(
+                failures,
+                "lane-events",
+                tpl_rel,
+                f"laneEvents[{i}] want-len=2 got={0 if not isinstance(events, list) else len(events)}",
+            )
+            continue
+        stage = STAGE_ORDER[i]
+        action, completion = events[0], events[1]
+        if not isinstance(action, dict) or action.get("type") != "action_button":
+            fail(failures, "lane-events", tpl_rel, f"laneEvents[{i}][0] want=action_button")
+        else:
+            if "id" in action:
+                fail(failures, "lane-events", tpl_rel, f"laneEvents[{i}][0] has-id")
+            if action.get("visibility") != "always":
+                fail(
+                    failures,
+                    "lane-events",
+                    tpl_rel,
+                    f"visibility[{i}] want=always got={action.get('visibility')!r}",
+                )
+            skills = action.get("skills")
+            if skills != [stage]:
+                fail(
+                    failures,
+                    "lane-events",
+                    tpl_rel,
+                    f"action-skills[{i}] want=[{stage}] got={skills}",
+                )
+        if not isinstance(completion, dict) or completion.get("type") != "completion":
+            fail(failures, "lane-events", tpl_rel, f"laneEvents[{i}][1] want=completion")
+        else:
+            if "id" in completion:
+                fail(failures, "lane-events", tpl_rel, f"laneEvents[{i}][1] has-id")
+            proceed_id = f"{stage}-proceed"
+            skills = completion.get("skills")
+            if skills != [proceed_id]:
+                fail(
+                    failures,
+                    "lane-events",
+                    tpl_rel,
+                    f"completion-skills[{i}] want=[{proceed_id}] got={skills}",
+                )
+            desc = completion.get("description")
+            if desc not in (None, ""):
+                fail(failures, "lane-events", tpl_rel, f"completion-description[{i}] present")
+
+
+def check_stage_table(root: Path, failures: list[str]) -> None:
+    """Rule stage-table: navigator table matches lane titles, button labels, nextLane."""
+    path = root / NAVIGATOR_REL
+    parsed = parse_capability(path) if path.is_file() else None
+    if parsed is None:
+        fail(failures, "stage-table", NAVIGATOR_REL, "missing")
+        return
+    _meta, body = parsed
+    section = section_body(body, STAGE_TABLE_HEADING)
+    if section is None:
+        fail(failures, "stage-table", NAVIGATOR_REL, "missing-section")
+        return
+    rows = parse_stage_table(section)
+    if len(rows) != 7:
+        fail(failures, "stage-table", NAVIGATOR_REL, f"row-count want=7 got={len(rows)}")
+        return
+    for i, (stage_name, button, next_name) in enumerate(rows):
+        if stage_name != LANE_TITLES[i]:
+            fail(
+                failures,
+                "stage-table",
+                NAVIGATOR_REL,
+                f"stage[{i}] want={LANE_TITLES[i]!r} got={stage_name!r}",
+            )
+        if button != BUTTON_LABELS[i]:
+            fail(
+                failures,
+                "stage-table",
+                NAVIGATOR_REL,
+                f"button[{i}] want={BUTTON_LABELS[i]!r} got={button!r}",
+            )
+        want_next = "（なし）" if i == 6 else LANE_TITLES[i + 1]
+        if next_name != want_next:
+            fail(
+                failures,
+                "stage-table",
+                NAVIGATOR_REL,
+                f"next[{i}] want={want_next!r} got={next_name!r}",
+            )
 
 
 def check_forbidden_word(root: Path, failures: list[str], tpl_rel: str, cap_rel: str) -> None:
@@ -378,12 +542,6 @@ def main() -> int:
     else:
         templates = yaml.safe_load(tpl_path.read_text(encoding="utf-8")) or {}
         templates = templates.get("templates") or {}
-
-    # laneEvents in YAML makes Kanban refuse CreateBoard (spec 001 R8-2).
-    for tid, tpl in templates.items():
-        for i, lane in enumerate((tpl or {}).get("lanes") or []):
-            if isinstance(lane, dict) and "laneEvents" in lane:
-                fail(failures, "no-lane-events", tpl_rel, f"template={tid} lane[{i}]")
 
     rc = templates.get("requirement-change") or {}
     lanes = rc.get("lanes") or []
@@ -457,6 +615,13 @@ def main() -> int:
                     tpl_rel,
                     f"description[{i}] mismatch",
                 )
+            if desc == BUTTON_DESCRIPTIONS[i]:
+                fail(
+                    failures,
+                    "template-lanes",
+                    tpl_rel,
+                    f"description-equals-button[{i}]",
+                )
 
     gt = templates.get("general-task") or {}
     gt_lanes = gt.get("lanes") or []
@@ -474,15 +639,18 @@ def main() -> int:
 
     check_navigator(root, failures)
     check_forbidden_word(root, failures, tpl_rel, cap_rel)
-    check_button_text(root, failures, tpl_rel, cap_rel, caps)
+    check_lane_events(failures, tpl_rel, lanes)
+    check_button_text(root, failures, tpl_rel, cap_rel, caps, lanes)
+    check_stage_table(root, failures)
 
-    # lane-stage / lane-proceed / stage-order
+    # lane-stage / lane-proceed / stage-order (skills come from laneEvents)
     seen_stages: list[str] = []
     if len(lanes) == 7:
         for i, lane in enumerate(lanes):
             tags = normalize_tags(lane.get("acsTags"))
-            task = lane.get("laneTaskCapability")
-            # Prefer the lane's declared stage id for order checks.
+            action = lane_action_button(lane) if isinstance(lane, dict) else None
+            task_skills = (action or {}).get("skills") if action else None
+            task = task_skills[0] if isinstance(task_skills, list) and task_skills else ""
             stage = tags[0] if len(tags) == 1 else (str(task) if task else "")
             expected = STAGE_ORDER[i]
             if tags != [expected]:
@@ -504,16 +672,18 @@ def main() -> int:
                     failures,
                     "lane-stage",
                     tpl_rel,
-                    f"laneTaskCapability[{i}] want={expected} got={task}",
+                    f"action-skills[{i}] want={expected} got={task}",
                 )
             proceed_id = f"{expected}-proceed"
-            completion = lane.get("completionCapability")
+            completion_ev = lane_completion(lane) if isinstance(lane, dict) else None
+            cskills = (completion_ev or {}).get("skills") if completion_ev else None
+            completion = cskills[0] if isinstance(cskills, list) and cskills else None
             if completion != proceed_id:
                 fail(
                     failures,
                     "lane-proceed",
                     tpl_rel,
-                    f"completionCapability[{i}] want={proceed_id} got={completion}",
+                    f"completion-skills[{i}] want={proceed_id} got={completion}",
                 )
             if proceed_id not in caps:
                 fail(
@@ -656,6 +826,29 @@ def main() -> int:
                 for h in DIALOGUE_SUBHEADINGS:
                     if h not in subs:
                         fail(failures, "part-sections", rel, f"missing-subheading={h}")
+                # Spec 002 R4: stages 0..5 must name the next stage button.
+                if stage != "rc-summary":
+                    idx = STAGE_ORDER.index(stage)
+                    next_label = BUTTON_LABELS[idx + 1]
+                    hay = dialogue
+                    sub_matches = list(SUBHEADING_RE.finditer(dialogue))
+                    for si, sm in enumerate(sub_matches):
+                        if sm.group(1).strip() == "次にお願いすること":
+                            start = sm.end()
+                            end = (
+                                sub_matches[si + 1].start()
+                                if si + 1 < len(sub_matches)
+                                else len(dialogue)
+                            )
+                            hay = dialogue[start:end]
+                            break
+                    if next_label not in hay:
+                        fail(
+                            failures,
+                            "part-sections",
+                            rel,
+                            "missing-next-button-label",
+                        )
 
         proceed_id = f"{stage}-proceed"
         prel = f"{cap_rel}/{proceed_id}.md"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for check_requirement_change_lanes.sh (spec 000 and 001, scenario 2).
+# Self-test for check_requirement_change_lanes.sh (spec 000, 001, and 002).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -160,7 +160,7 @@ import yaml
 from pathlib import Path
 p = Path(".kotoshiro/kanban/lane_templates.yaml")
 d = yaml.safe_load(p.read_text(encoding="utf-8"))
-d["templates"]["requirement-change"]["lanes"][0]["laneTaskCapability"] = "rc-kpi"
+d["templates"]["requirement-change"]["lanes"][0]["laneEvents"][0]["skills"] = ["rc-kpi"]
 p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
 PY'
 
@@ -170,7 +170,7 @@ import yaml
 from pathlib import Path
 p = Path(".kotoshiro/kanban/lane_templates.yaml")
 d = yaml.safe_load(p.read_text(encoding="utf-8"))
-d["templates"]["requirement-change"]["lanes"][0]["completionCapability"] = "rc-kpi-proceed"
+d["templates"]["requirement-change"]["lanes"][0]["laneEvents"][1]["skills"] = ["rc-kpi-proceed"]
 p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
 PY'
 
@@ -335,17 +335,6 @@ lane["description"] = "ヒトの合意を記録する。"
 p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
 PY'
 
-expect_fail_rule lane-events no-lane-events \
-  'python3 - <<'"'"'PY'"'"'
-import yaml
-from pathlib import Path
-p = Path(".kotoshiro/kanban/lane_templates.yaml")
-d = yaml.safe_load(p.read_text(encoding="utf-8"))
-lane = d["templates"]["requirement-change"]["lanes"][0]
-lane["laneEvents"] = []
-p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
-PY'
-
 expect_fail_rule old-description template-lanes \
   'python3 - <<'"'"'PY'"'"'
 import yaml
@@ -353,7 +342,7 @@ from pathlib import Path
 p = Path(".kotoshiro/kanban/lane_templates.yaml")
 d = yaml.safe_load(p.read_text(encoding="utf-8"))
 lane = d["templates"]["requirement-change"]["lanes"][0]
-lane["description"] = "ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。"
+lane["description"] = "ボタンを押すと、Cardbot が改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。"
 p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
 PY'
 
@@ -418,34 +407,162 @@ PY'
 expect_fail_rule button-description button-text \
   'python3 - <<'"'"'PY'"'"'
 from pathlib import Path
+import re
 p = Path("prompts/manifest/code_content/capabilities/rc-kpi.md")
 text = p.read_text(encoding="utf-8")
-old = "案を Cardbot がお出しします。"
-assert old in text
-text = text.replace(old, "案を出す。", 1)
+btn = "成果を測る指標について、現在の数値・目標・測り方・測る期間の案を Cardbot がお出しします。"
+text = re.sub(
+    r"(?ms)^description:\s*>-\s*\n(  .+\n)+(?=tags:)",
+    "description: >-" + chr(10) + "  " + btn + chr(10),
+    text,
+    count=1,
+)
 p.write_text(text, encoding="utf-8")
 PY'
 
-expect_fail_rule button-comment-label button-text \
+
+# --- spec 002 ---
+
+expect_fail_rule drop-completion lane-events \
   'python3 - <<'"'"'PY'"'"'
+import yaml
 from pathlib import Path
 p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+lane = d["templates"]["requirement-change"]["lanes"][0]
+lane["laneEvents"] = [e for e in lane["laneEvents"] if e.get("type") != "completion"]
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule visibility-wrong lane-events \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+d["templates"]["requirement-change"]["lanes"][0]["laneEvents"][0]["visibility"] = "first_after_lane_enter"
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule restore-shorthand lane-events \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+lane = d["templates"]["requirement-change"]["lanes"][0]
+lane.pop("laneEvents", None)
+lane["laneTaskCapability"] = "rc-intake"
+lane["completionCapability"] = "rc-intake-proceed"
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule button-label-mismatch button-text \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+d["templates"]["requirement-change"]["lanes"][0]["laneEvents"][0]["buttonLabel"] = "Run Task"
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule button-event-desc button-text \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+d["templates"]["requirement-change"]["lanes"][0]["laneEvents"][0]["description"] = ""
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule cap-desc-equals-button button-text \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+import re
+p = Path("prompts/manifest/code_content/capabilities/rc-intake.md")
 text = p.read_text(encoding="utf-8")
-old = "試作画面を作る"
-assert old in text
-text = text.replace(old, "試作する")
+btn = "Cardbot が、改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。"
+text = re.sub(
+    r"(?ms)^description:\s*>-\s*\n(  .+\n)+(?=tags:)",
+    "description: >-" + chr(10) + "  " + btn + chr(10),
+    text,
+    count=1,
+)
 p.write_text(text, encoding="utf-8")
 PY'
 
-expect_fail_rule button-comment-description button-text \
+expect_fail_rule cap-desc-wrong button-text \
   'python3 - <<'"'"'PY'"'"'
 from pathlib import Path
-p = Path(".kotoshiro/kanban/lane_templates.yaml")
+import re
+p = Path("prompts/manifest/code_content/capabilities/rc-intake.md")
 text = p.read_text(encoding="utf-8")
-lines = text.splitlines(keepends=True)
-kept = [x for x in lines if not (x.lstrip().startswith("#") and "数分かかります。" in x)]
-assert len(kept) == len(lines) - 1
-text = "".join(kept)
+text = re.sub(
+    r"(?ms)^description:\s*>-\s*\n(  .+\n)+(?=tags:)",
+    "description: >-" + chr(10) + "  wrong agent description" + chr(10),
+    text,
+    count=1,
+)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule lane-desc-equals-button template-lanes \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+lane = d["templates"]["requirement-change"]["lanes"][0]
+lane["description"] = lane["laneEvents"][0]["description"]
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule stage-table-row stage-table \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+old = "| 要件登録 | 要件の整理を相談する | 目的と改修対象の照合 |"
+new = "| 要件登録 | 違う | 目的と改修対象の照合 |"
+assert old in text
+text = text.replace(old, new, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule stage-table-drop navigator-policy \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = NL + "## 工程とボタン" + NL
+assert old in text
+text = text.replace(old, NL + "## 工程" + NL, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule nav-drop-card-motion navigator-policy \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = NL + "## カードの動き方" + NL
+assert old in text
+text = text.replace(old, NL + "## 動き方" + NL, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule next-button-missing part-sections \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-intake.md")
+text = p.read_text(encoding="utf-8")
+old = "変える画面が目的に合うか確かめる"
+assert old in text
+text = text.replace(old, "次の工程の作業", 1)
 p.write_text(text, encoding="utf-8")
 PY'
 

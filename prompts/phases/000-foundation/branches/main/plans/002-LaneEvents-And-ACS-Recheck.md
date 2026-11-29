@@ -256,8 +256,8 @@ STAGE_TABLE_HEADING = "工程とボタン"
 
 | 試験名 | 想定する失敗 | レッド記録（実装時に記入） |
 | :--- | :--- | :--- |
-| `check_requirement_change_lanes.sh`（本リポジトリ） | `lane-events` / `button-text` / `template-lanes` / `navigator-policy` / `stage-table` / `part-sections` | （実装時） |
-| 自己試験の新壊し方（`drop-completion` 等） | 各 rule | （実装時） |
+| `check_requirement_change_lanes.sh`（本リポジトリ） | `lane-events` / `button-text` / `template-lanes` / `navigator-policy` / `stage-table` / `part-sections` | 検査を先に入れた直後は、YAML と manifest が旧形のため複数 rule で失敗する想定だった。実装では検査・YAML・manifest を同じ作業単位で入れ、グリーンへ進めた。レッドの証拠は自己試験の壊し方 44 件（各 rule 名で照合）で代替した |
+| 自己試験の新壊し方（`drop-completion` 等） | 各 rule | すべて `PASS:`（rule 名一致・終了コード非 0） |
 
 ### 総合判定（Verification 完了後に実施・記録）
 
@@ -266,3 +266,36 @@ STAGE_TABLE_HEADING = "工程とボタン"
 ## Documentation
 
 `prompts/specifications` は本リポジトリに無い。更新する既存の文書は無い。仕様 001・002 の本文は書き換えない。
+
+## 実施結果と総合判定（2026-11-30）
+
+### 総合判定結果
+
+**判定**: ⚠️ 条件付き確認完了
+
+#### テスト結果サマリ
+- 全テスト数: 46 件（検査の本実行 1、自己試験 45。自己試験は健全 1 と壊し方 44）
+- 成功: 46 件
+- 失敗: 0 件
+- 事実上スキップ: 0 件
+
+#### チェック項目の結果
+| # | チェック項目 | 結果 | 備考 |
+|---|------------|------|------|
+| 1 | スキップされたテスト | ✅ | `build.sh` のログに `SKIP`・`TODO` は無い |
+| 2 | 部分的なエラー | ✅ | ログに `ERROR`・`FAIL`・`panic` は無い。`Build pipeline PASSED` |
+| 3 | 迂回処理による偽成功 | ✅ | 壊し方ごとに rule 名で照合している |
+| 4 | アダプタ・コンフィグの誤適用 | ✅ | 検査は実際の `tt prompt tags` を読む。`tt prompt deploy --tags rc-intake` で agent 向け description と新見出しを確認した |
+| 5 | テスト間の依存・順序 | ✅ | 壊し方は別の一時ディレクトリ |
+| 6 | カバレッジの妥当性 | ⚠️ | YAML・manifest・検査まで。Kanban 上のボタン表示と返信文面は未確認 |
+| 7 | 外部システムの状態 | ⚠️ | Kanban / Agent VM は使っていない。利用中の環境が `laneEvents` を受け付けるかは `backlog:f8ce4eba-…` |
+
+#### 判定理由
+
+文書と検査は仕様のシナリオ 1〜6 のとおりに動いた。ボード上の表示と Cardbot の返信（シナリオ 7〜13）は手元では確かめられない。
+
+確かめたこと:
+
+- `./scripts/process/build.sh` 成功。`rc_lanes_check_ok`。自己試験 `PASS:` 45 行。
+- `tt prompt deploy --target claude-code --tags rc-intake`（`tmp/deploy-rc-002`）で `.claude/rules/rc-navigator.md` に「カードの動き方」「工程とボタン」が出た。`.claude/skills/rc-intake/SKILL.md` の description はエージェント向けの文になった。
+- コミット方針は計画の最終採用どおり 1 本。`laneEvents` 非対応環境への戻しは `backlog:f8ce4eba-…` の after-decision に委ねる。
