@@ -1,4 +1,4 @@
-# 000 要件変更レーン（分解版）: Kanban テンプレート、ACS の部品、completion の Manifest
+# 000 要件変更レーン（分解版）: Kanban テンプレート、ACS の部品、completion の capability
 
 ## 背景 (Background)
 
@@ -65,14 +65,30 @@
 
 - 要件登録を段階に割った **分解版** のテンプレートを先に作る。分解は 4 段階までとし、観点ごとには割らない。
 - 顧客の資料どおりの 4 レーンにまとめた **統合版** は、分解版で境目の役立ち方を観察してから作る。今回の対象外である（`backlog:b70f9bf1-406b-4cf9-8aae-5fc2c1de1d88`）。
-- ACS と completion の Manifest は、統合版でそのまま使える形で用意する。
+- ACS と completion の定義は、統合版でそのまま使える形で用意する。
+
+### Kanban 側の仕組み
+
+kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-agent-vm-image.md`、`docs/card-runtime-flow.md`。2026-11-29 に読んだ）から、次のことが分かっている。
+
+| 機能 | 出どころ | 動く場所 | Kanban の役割 |
+| :--- | :--- | :--- | :--- |
+| レーンのジョブの ACS | 対象リポジトリ（本リポジトリ）の `prompts/manifest` と、レーンの `acsTags` | Agent VM。`tt prompt deploy --tags` で配る | ジョブを並べ、結果を見せる |
+| completion（Soft proceed） | Agent VM の作業ディレクトリにある capability の本文。id は、レーンの `completionCapability`（または laneEvents）が指す | Agent VM の評価のセッション | 評価を始め、結果を保存し、GET の API で見せる |
+
+- completion の条件は、対象リポジトリの ACS の capability として書く。Agent VM は、作業ツリーに配られた ACS から、レーンが指す id の capability を引く。Kanban のホスト側の設定からは読まない。
+- カードは、カード用のブランチの作業ツリーで動く。ジョブは、編集をコミットして push する。
+
+次の点は、読んだ文書に書かれていない（「未確認の点」にまとめた）。
+
+- `lane_templates.yaml` での `acsTags`・`completionCapability`・laneEvents の書き方。
+- 評価が始まるきっかけ、評価の結果の形、結果が否のときにヒトが先へ進められるか。
 
 ### 本リポジトリの現状
 
-- [`.kotoshiro/kanban/lane_templates.yaml`](.kotoshiro/kanban/lane_templates.yaml) には `general-task`（6 レーン）だけがある。レーンに `acsTags` が無く、ジョブは素の harness で動く。
+- [`.kotoshiro/kanban/lane_templates.yaml`](.kotoshiro/kanban/lane_templates.yaml) には `general-task`（6 レーン）だけがある。レーンに `acsTags` も `completionCapability` も無く、ジョブは素の harness で動く。
 - ACS のタグは `baseline` と `external-agent` の 2 つである（`tt prompt tags`）。`baseline` は本リポジトリの開発用の手順（仕様書の作成など）で、要件変更のレーンで使う内容ではない。
-- completion の Manifest に当たる定義は、本リポジトリに無い。
-- Kanban 側の実装（kanban-demo）は本リポジトリから参照できない。このため、`acsTags` の書式、completion の Manifest の書式、レーンとカードの動作は確かめていない。確かめていない点は「未確認の点」にまとめた。
+- completion 用の capability は、本リポジトリに無い。
 
 ## 要件 (Requirements)
 
@@ -83,21 +99,22 @@
 | 段階 | 要件変更の作業の単位。前提、すること、完了条件を持つ。本仕様では 7 つある |
 | レーン | Kanban のボードの列。1 つ以上の段階を割り当てる。分解版では 1 レーンに 1 段階である |
 | 部品 | 段階ごとの ACS。`prompts/manifest/code_content/` に置く procedure または capability |
+| completion の capability | 段階の完了条件を書いた capability。Agent VM の評価のセッションが読んで、完了かどうかを判定する |
 | 決定ログ | カードごとの記録。要件、観点ごとの結果、ヒトの合意、段階の実行の履歴を持つ |
 
 ### 必須要件
 
 - **R1 テンプレート**: `.kotoshiro/kanban/lane_templates.yaml` に、テンプレート `requirement-change` を足す。レーンは次の 7 つで、この順に並べる。`general-task` は変えない。
 
-  | # | レーンの title | 段階（`acsTags`） | カードの作成 |
-  | :--- | :--- | :--- | :--- |
-  | 1 | 要件登録 | `rc-intake` | できる |
-  | 2 | 目的と改修対象の照合 | `rc-target-fit` | できない |
-  | 3 | KPIと測定の確定 | `rc-kpi` | できない |
-  | 4 | 性能リスクの見積もり | `rc-perf` | できない |
-  | 5 | UI実装 | `rc-ui-impl` | できない |
-  | 6 | UIプロトタイプ確認 | `rc-ui-review` | できない |
-  | 7 | 検討内容まとめ | `rc-summary` | できない |
+  | # | レーンの title | 段階（`acsTags`） | `completionCapability` | カードの作成 |
+  | :--- | :--- | :--- | :--- | :--- |
+  | 1 | 要件登録 | `rc-intake` | `rc-intake-completion` | できる |
+  | 2 | 目的と改修対象の照合 | `rc-target-fit` | `rc-target-fit-completion` | できない |
+  | 3 | KPIと測定の確定 | `rc-kpi` | `rc-kpi-completion` | できない |
+  | 4 | 性能リスクの見積もり | `rc-perf` | `rc-perf-completion` | できない |
+  | 5 | UI実装 | `rc-ui-impl` | `rc-ui-impl-completion` | できない |
+  | 6 | UIプロトタイプ確認 | `rc-ui-review` | `rc-ui-review-completion` | できない |
+  | 7 | 検討内容まとめ | `rc-summary` | `rc-summary-completion` | できない |
 
   レーン数を 7 とすることは仮の決定である（`backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316`）。
 
@@ -105,7 +122,7 @@
 
   | 段階 | AI がすること | 担当する観点 | ヒトがすること |
   | :--- | :--- | :--- | :--- |
-  | `rc-intake` 要件の構造化 | ビジネス要件から、目的、解決したい課題、対象の画面、改修の内容、KPI を抽出する。欠けや曖昧さを指摘する | 要件観点（どの画面にどんな改修か、なぜ必要か）、`u1` | ビジネス要件を入力し、欠けを補う |
+  | `rc-intake` 要件の構造化 | ビジネス要件から、目的、解決したい課題、対象の画面、改修の内容、KPI を抽出する。欠けや曖昧さを指摘する | `requirement-what` `requirement-why` `u1` | ビジネス要件を入力し、欠けを補う |
   | `rc-target-fit` 目的と改修対象の照合 | 目的の指標と改修対象の画面を、画面遷移と統計データに照らす。対象の画面を変えるべきなら代案を出す | `a1` `a2` `a3` | 改修対象の画面を確定する |
   | `rc-kpi` KPIと測定の確定 | KPI の現状値と過去の推移を取り、目標値、測定方法、測定の期間を提案する | `u2` `u3` `u4` `a4` | KPI、目標値、測定方法、期間に合意する |
   | `rc-perf` 性能リスクの見積もり | 確定した改修対象について、呼び出しと依存の関係、流量、性能の基準値から、性能の懸念を見積もる | `i1` `i2` `i3` `i4` | 懸念がある場合だけ、進めるかを決める |
@@ -113,7 +130,7 @@
   | `rc-ui-review` UIプロトタイプ確認 | ヒトの追加の指示を修正案に反映し、`i1` と `i2` を確かめ直す。指示が要件を変えるなら、要件の構造化からやり直すことを提案する | `i1` `i2`（確かめ直し） | ビジネス要件を満たすかを確かめ、必要なら追加の要件を指示する |
   | `rc-summary` 検討内容まとめ | 決定ログから、検討内容と方針、次工程への申し送りをまとめる | なし | なし |
 
-  - 要件観点の 2 つには、`requirement-what`（どの画面にどんな改修か）と `requirement-why`（なぜ必要か）の id を付ける。
+  - `requirement-what`（どの画面にどんな改修か）と `requirement-why`（なぜ必要か）は、顧客の資料の要件観点である。
   - `a4` は `u2`・`u4` と同じ確認（基準値と測定方法があるか）なので、`rc-kpi` で 1 回だけ行う。
   - `i1` と `i2` は、`rc-perf` では要件からの見積もり、`rc-ui-impl` と `rc-ui-review` では修正案に対する確認である。顧客の資料には無い追加である。
 
@@ -137,26 +154,29 @@
   3. 部品に `baseline` のタグを付けない。開発用のエディタ（`.cursor/` など）には配られないようにするためである。
   4. 部品の本文は日本語で書く（`prompts/` 配下の決まり）。
 
-- **R5 completion の Manifest**: 段階ごとの完了条件を、completion の Manifest に宣言する。段階ごとに次を持つ。
+- **R5 completion の capability**: 段階ごとに、完了条件を書いた capability を 1 つ作る。
+  1. id は「段階の id」に `-completion` を付けたものにする（例: `rc-target-fit-completion`）。
+  2. タグは、その段階のタグにする。Agent VM は作業ツリーに配られた ACS から capability を引くので、レーンの `acsTags` で配られる集合に入っている必要があるためである。
+  3. 本文は、決まった見出しで次の 5 つを宣言する。値は、箇条書きに id をバッククォートで書く。評価のセッションが読め、検査スクリプトも同じ本文から読み取れるようにするためである。
 
-  | 項目 | 内容 |
-  | :--- | :--- |
-  | 前提の段階 | R3 の表 |
-  | 観点 | その段階が結果を出すべき観点の id |
-  | 必須の項目 | 決定ログに埋まっているべき項目（例: `rc-intake` なら目的、課題、対象の画面、改修の内容、KPI の名前） |
-  | ヒトの合意 | `always`（必ず要る）、`on-concern`（懸念のある観点があるときだけ要る）、`never`（要らない）のどれか |
-  | 成果物 | その段階が残すもの（例: `rc-ui-impl` ならソースコードの修正案とプロトタイプ画面案） |
+     | 見出し | 内容 |
+     | :--- | :--- |
+     | 前提の段階 | R3 の表の段階の id。無ければ「なし」 |
+     | 観点 | その段階が結果を出すべき観点の id（R2 の表） |
+     | 必須の項目 | 決定ログに埋まっているべき項目（例: `rc-intake` なら目的、課題、対象の画面、改修の内容、KPI の名前） |
+     | ヒトの合意 | `always`（必ず要る）、`on-concern`（懸念のある観点があるときだけ要る）、`never`（要らない）のどれか 1 つ |
+     | 成果物 | その段階が残すもの（例: `rc-ui-impl` ならソースコードの修正案とプロトタイプ画面案） |
 
-  段階は、次をすべて満たしたときに完了とする。
-  1. 前提の段階がすべて完了していて、古くない。
-  2. 観点のすべてに結果（R7）と根拠がある。
-  3. 必須の項目がすべて埋まっている。
-  4. ヒトの合意が要る場合、合意が決定ログにある。
-  5. 成果物がある。
+  4. 本文は、続けて「判定の手順」の見出しで、評価のセッションが決定ログのどこを見て判定するかを書く。段階は、次をすべて満たしたときに完了とする。
+     1. 前提の段階がすべて完了していて、古くない。
+     2. 観点のすべてに結果（R7）と根拠がある。
+     3. 必須の項目がすべて埋まっている。
+     4. ヒトの合意が要る場合、合意が決定ログにある。
+     5. 成果物がある。
+  5. ヒトの合意は、`rc-target-fit`・`rc-kpi`・`rc-ui-review` が `always`、`rc-perf` が `on-concern`、ほかは `never` とする。
+  6. 完了条件は、この capability だけに書く。段階の procedure には写さない。
 
-  ヒトの合意は、`rc-target-fit`・`rc-kpi`・`rc-ui-review` が `always`、`rc-perf` が `on-concern`、ほかは `never` とする。
-
-  書式と置き場所は確かめていない（`backlog:ba1e726b-016a-4f87-846b-8b41b4e86ba9`）。
+  レーンからの指し方、評価が始まるきっかけ、結果の形は確かめていない（`backlog:ba1e726b-016a-4f87-846b-8b41b4e86ba9`）。
 
 - **R6 決定ログ**: 段階の間の受け渡しは、決定ログだけで行う。決定ログは次を持つ。
   1. 要件: 目的・目指す状態、解決したい課題、具体のビジネス要件、対象の画面、改修の内容、KPI。
@@ -167,7 +187,7 @@
   6. 段階の実行の履歴: 開始と終了の時刻、実行のきっかけ（初回、前提の変化によるやり直し、ヒトの修正によるやり直し）。
   7. 合意した KPI、基準値、測定方法、測定の期間。リリース後の効果測定に引き継ぐためである。
 
-  置き場所と、レーンをまたいで引き継ぐ方法は確かめていない（`backlog:d682d911-713f-4d24-83db-472c839c2558`）。
+  決定ログは、カードのブランチの作業ツリーに置き、ジョブのコミットに含める。新しく作ったファイルがコミットに含まれるかは確かめていない（`backlog:d682d911-713f-4d24-83db-472c839c2558`）。
 
 - **R7 観点の結果と参照元**:
   1. 観点の結果は、「問題なし」「懸念あり」「判定不能」の 3 つのどれかにする。
@@ -181,20 +201,20 @@
 
 - **R9 追加の要件**: `rc-ui-review` でヒトが追加の要件を指示し、それが目的、対象の画面、KPI のどれかを変える場合、`rc-intake` からやり直す。顧客の資料の「要件登録時と同様のサイクルを回す」に当たる。変えない場合（見た目の調整など）は、`rc-ui-review` の中で修正案を直す。
 
-- **R10 統合版への備え**: 部品と completion の Manifest は、統合版でそのまま使える形にする。
-  1. 部品と Manifest の単位は段階である。レーンを単位にしない。
-  2. 部品の本文は、レーンの名前、レーンの番号、カードの移動に触れない。前の作業の結果は、決定ログから読む。
-  3. レーンの完了条件は、そのレーンに割り当てた段階の完了条件をすべて合わせたものとする。レーンごとの完了条件を別に書かない。
+- **R10 統合版への備え**: 部品と completion の capability は、統合版でそのまま使える形にする。
+  1. 部品と completion の capability の単位は段階である。レーンを単位にしない。
+  2. 部品と completion の capability の本文は、レーンの名前、レーンの番号、カードの移動に触れない。前の作業の結果は、決定ログから読む。
+  3. レーンの完了条件は、そのレーンに割り当てた段階の完了条件をすべて合わせたものとする。統合版で 1 つのレーンに複数の段階を割り当てるときは、段階の completion の capability を参照する capability を 1 つ足す。段階の条件を書き写さない。
   4. ヒトの合意は、段階の完了条件として表す。レーンの境目として表さない。
   5. タグは段階の id と同じにする。レーンに段階を割り当てることは、そのタグを `acsTags` に並べることだけで済むようにする。
-  6. 段階の順序は、Manifest の「前提の段階」から導ける。統合版で足す「実行順の手順」の部品が、順序を別に持たなくて済むようにするためである。
+  6. 段階の順序は、completion の capability の「前提の段階」から導ける。統合版で足す「実行順の手順」の部品が、順序を別に持たなくて済むようにするためである。
 
 - **R11 統合の判断材料**: 境目（段階と次の段階の間）ごとに、次を決定ログから数えられるようにする。
   1. ヒトが内容を変えた回数: その段階の合意が「変えた」または「退けた」だった回数。
   2. 後続のやり直しの回数: その段階の結果が変わったことで、後の段階が古くなった回数。
   3. 待ち時間: その段階がヒト待ちになってから、合意までの時間。
 
-- **R12 検査**: R1・R3・R4・R5・R10 を確かめる検査スクリプトと、その自己試験を作り、`scripts/process/build.sh` から毎回流す。違反はすべて出し、終了コード 1 で終わる。前提（`python3`、PyYAML、`tt`）が無いときは、検査を飛ばさずに失敗にする。
+- **R12 検査**: R1・R2・R3・R4・R5・R10 を確かめる検査スクリプトと、その自己試験を作り、`scripts/process/build.sh` から毎回流す。違反はすべて出し、終了コード 1 で終わる。前提（`python3`、PyYAML、`tt`）が無いときは、検査を飛ばさずに失敗にする。
 
 ### 任意要件
 
@@ -202,10 +222,10 @@
 
 ### 対象外
 
-- 統合版のテンプレートと、4 段階を順に実行する手順の部品（`backlog:b70f9bf1-406b-4cf9-8aae-5fc2c1de1d88`）。
+- 統合版のテンプレート、4 段階を順に実行する手順の部品、4 段階の完了条件をまとめる capability（`backlog:b70f9bf1-406b-4cf9-8aae-5fc2c1de1d88`）。
 - 参照元のデータそのもの（統計データ、画面遷移の知識 DB、ソースコードの有向グラフ、設計書 DB）の用意と、PoC 用の見本データの作成。
 - Kanban 側（kanban-demo）の変更。
-- `general-task` のレーンへの `acsTags` の付与。
+- `general-task` のレーンへの `acsTags` と `completionCapability` の付与。
 - `baseline` の ACS を Flutter 向けに直すこと。
 - push と PR。ユーザーが指示したときに行う。
 
@@ -218,21 +238,19 @@ flowchart LR
   subgraph tpl ["lane_templates.yaml（requirement-change）"]
     l1["要件登録"] --> l2["目的と改修対象の照合"] --> l3["KPIと測定の確定"] --> l4["性能リスクの見積もり"] --> l5["UI実装"] --> l6["UIプロトタイプ確認"] --> l7["検討内容まとめ"]
   end
-  subgraph acs ["ACS の部品（prompts/manifest）"]
+  subgraph acs ["ACS（prompts/manifest）"]
     p["段階ごとの procedure 7 つ"]
-    c["capability: rc-common、rc-perf-viewpoints"]
+    c["共通の capability: rc-common、rc-perf-viewpoints"]
+    m["段階ごとの completion の capability 7 つ"]
   end
-  subgraph cm ["completion の Manifest"]
-    m["段階ごとの前提と完了条件"]
-  end
-  log["決定ログ（カードごと）"]
-  tpl -->|"acsTags = 段階の id"| acs
-  tpl -->|"段階の id で引く"| cm
-  acs -->|"読み書き"| log
-  cm -->|"完了条件が指す項目"| log
+  log["決定ログ（カードのブランチ）"]
+  tpl -->|"acsTags = 段階の id"| p
+  tpl -->|"completionCapability = 段階の id + -completion"| m
+  p -->|"ジョブが読み書き"| log
+  m -->|"評価のセッションが読む"| log
 ```
 
-レーンと段階を結ぶのは、段階の id（= タグ）だけである。段階の中身（部品）、完了条件（Manifest）、受け渡し（決定ログ）は、どれもレーンを知らない。
+レーンと段階を結ぶのは、`acsTags` と `completionCapability` に書く id だけである。段階の中身（procedure）、完了条件（completion の capability）、受け渡し（決定ログ）は、どれもレーンを知らない。
 
 ### 段階の依存
 
@@ -252,7 +270,7 @@ flowchart LR
 
 ### 1. テンプレート
 
-`.kotoshiro/kanban/lane_templates.yaml` の `templates` に `requirement-change` を足す。`acsTags` の書式は確かめていないので、次は仮の形である（`backlog:07d507dc-651b-41f8-a781-99abde97d2cf`）。
+`.kotoshiro/kanban/lane_templates.yaml` の `templates` に `requirement-change` を足す。`acsTags` と `completionCapability` の書き方は確かめていないので、次は仮の形である（`backlog:07d507dc-651b-41f8-a781-99abde97d2cf`、`backlog:ba1e726b-016a-4f87-846b-8b41b4e86ba9`）。
 
 ```yaml
   requirement-change:
@@ -262,18 +280,25 @@ flowchart LR
       - title: 要件登録
         allowCardCreate: true
         acsTags: [rc-intake]
+        completionCapability: rc-intake-completion
       - title: 目的と改修対象の照合
         acsTags: [rc-target-fit]
+        completionCapability: rc-target-fit-completion
       - title: KPIと測定の確定
         acsTags: [rc-kpi]
+        completionCapability: rc-kpi-completion
       - title: 性能リスクの見積もり
         acsTags: [rc-perf]
+        completionCapability: rc-perf-completion
       - title: UI実装
         acsTags: [rc-ui-impl]
+        completionCapability: rc-ui-impl-completion
       - title: UIプロトタイプ確認
         acsTags: [rc-ui-review]
+        completionCapability: rc-ui-review-completion
       - title: 検討内容まとめ
         acsTags: [rc-summary]
+        completionCapability: rc-summary-completion
 ```
 
 `lane_templates.yaml` は Agent VM の定義ハッシュに入らないので、この変更で Repository definition 層のイメージは作り直しにならない。
@@ -291,70 +316,82 @@ flowchart LR
 | `procedures/rc-summary.md` | procedure | `rc-summary` | 検討内容まとめ |
 | `capabilities/rc-common.md` | capability | 7 つすべて | 決定ログの読み書き、観点の結果の 3 値、参照元が無いときの扱い、やり直しの決まり |
 | `capabilities/rc-perf-viewpoints.md` | capability | `rc-perf` `rc-ui-impl` `rc-ui-review` | イの観点（`i1`〜`i4`）の定義と、見積もりと確認の違い |
+| `capabilities/rc-<段階>-completion.md`（7 つ） | capability | その段階のタグ | 段階の完了条件（次の節） |
 
-- procedure の本文は、どれも同じ見出しで書く。「前提」（決定ログから読む項目）、「すること」、「観点」（id ごとの確かめ方）、「ヒトへの報告」、「決定ログに書くこと」である。完了条件は本文に写さず、completion の Manifest を正とする。
+- procedure の本文は、どれも同じ見出しで書く。「前提」（決定ログから読む項目）、「すること」、「観点」（id ごとの確かめ方）、「ヒトへの報告」、「決定ログに書くこと」である。
 - イの観点を capability に分けるのは、3 つの段階が使うためである。アとウの観点は 1 つの段階だけが使うので、procedure の中に書く。
 - 既存の procedure の schema は `trigger` を必須にする。`trigger.command` は段階の id と同じにする。
-- 部品を足した後、`tt prompt update --target <target>` をタグの指定なし（`baseline`）で流しても、`.cursor/` などの出力は変わらない。部品は Kanban のジョブがタグを指定して取り込む。取り込み方（`baseline` が暗黙に足されるかを含む）は確かめていない（`backlog:07d507dc-651b-41f8-a781-99abde97d2cf`）。
+- 部品を足した後、`tt prompt update --target <target>` をタグの指定なし（`baseline`）で流しても、`.cursor/` などの出力は変わらない。部品は、Agent VM が `tt prompt deploy --tags` でレーンのタグを指定して配る。レーンのタグに加えて `baseline` が配られるかは確かめていない（`backlog:07d507dc-651b-41f8-a781-99abde97d2cf`）。
 
-### 3. completion の Manifest
+### 3. completion の capability
 
-仮に、`.kotoshiro/kanban/completion_manifests.yaml` に置く。段階の id を key にする。
+capability の schema は、決まっていない項目を frontmatter に足せない。このため、機械的に確かめる情報も本文に置き、見出しを決めておく。`rc-target-fit-completion` の例を示す。
 
-```yaml
-version: 1
-stages:
-  rc-intake:
-    requires: []
-    viewpoints: [requirement-what, requirement-why, u1]
-    required_fields: [purpose, problem, business_requirements, target_screens, change_summary, kpi_name]
-    human_agreement: never
-    outputs: [check-report]
-  rc-target-fit:
-    requires: [rc-intake]
-    viewpoints: [a1, a2, a3]
-    required_fields: [confirmed_target_screens]
-    human_agreement: always
-    outputs: [check-report]
-  rc-kpi:
-    requires: [rc-target-fit]
-    viewpoints: [u2, u3, u4, a4]
-    required_fields: [kpi_baseline, kpi_target, measurement_method, measurement_period]
-    human_agreement: always
-    outputs: [check-report]
-  rc-perf:
-    requires: [rc-target-fit]
-    viewpoints: [i1, i2, i3, i4]
-    required_fields: []
-    human_agreement: on-concern
-    outputs: [check-report]
-  rc-ui-impl:
-    requires: [rc-kpi, rc-perf]
-    viewpoints: [i1, i2]
-    required_fields: []
-    human_agreement: never
-    outputs: [source-change-proposal, prototype-screens]
-  rc-ui-review:
-    requires: [rc-ui-impl]
-    viewpoints: [i1, i2]
-    required_fields: []
-    human_agreement: always
-    outputs: [source-change-proposal, prototype-screens]
-  rc-summary:
-    requires: [rc-ui-review]
-    viewpoints: []
-    required_fields: []
-    human_agreement: never
-    outputs: [summary, handover-notes]
+```markdown
+---
+apiVersion: agent.meta/v1
+kind: capability
+id: rc-target-fit-completion
+title: "完了条件: 目的と改修対象の照合"
+description: >-
+  段階 rc-target-fit の完了条件。評価のセッションが決定ログを読んで判定する。
+body: inline
+tags:
+  - rc-target-fit
+---
+
+# 完了条件: 目的と改修対象の照合
+
+## 前提の段階
+
+- `rc-intake`
+
+## 観点
+
+- `a1`
+- `a2`
+- `a3`
+
+## 必須の項目
+
+- `confirmed_target_screens`
+
+## ヒトの合意
+
+- `always`
+
+## 成果物
+
+- `check-report`
+
+## 判定の手順
+
+1. 決定ログの前提の段階が、どれも完了で、古くないことを確かめる。
+2. 観点のそれぞれに、結果と根拠があることを確かめる。「判定不能」は、足りない参照元が書かれていれば結果として認める。
+3. 必須の項目が埋まっていることを確かめる。
+4. ヒトの合意と、その時刻が記録されていることを確かめる。
+5. 1 つでも欠けていれば、完了としない。欠けている点を挙げる。
 ```
 
-- レーンと段階の対応は、ここに書かない。`lane_templates.yaml` の `acsTags` が正である。同じ対応を 2 か所に書くと、片方だけが直されてずれるためである。
-- 統合版では、1 つのレーンの `acsTags` に `rc-intake`・`rc-target-fit`・`rc-kpi`・`rc-perf` を並べる。そのレーンの完了条件は、この 4 つの完了条件を合わせたものになり、Manifest は変えずに済む。
-- Kanban に決まった書式があれば、それに合わせて書き換える。その場合も、段階を単位にすることと、条件の中身は変えない。
+- 段階ごとの値は、R2・R3・R5 の表のとおりである。必須の項目と成果物は次のとおりにする。
+
+  | 段階 | 必須の項目 | 成果物 |
+  | :--- | :--- | :--- |
+  | `rc-intake` | `purpose` `problem` `business_requirements` `target_screens` `change_summary` `kpi_name` | `check-report` |
+  | `rc-target-fit` | `confirmed_target_screens` | `check-report` |
+  | `rc-kpi` | `kpi_baseline` `kpi_target` `measurement_method` `measurement_period` | `check-report` |
+  | `rc-perf` | なし | `check-report` |
+  | `rc-ui-impl` | なし | `source-change-proposal` `prototype-screens` |
+  | `rc-ui-review` | なし | `source-change-proposal` `prototype-screens` |
+  | `rc-summary` | なし | `summary` `handover-notes` |
+
+- レーンと段階の対応は、`lane_templates.yaml` だけに書く。completion の capability には書かない。
+- **統合版での形**: 1 つのレーンの `acsTags` に `rc-intake`・`rc-target-fit`・`rc-kpi`・`rc-perf` を並べると、4 つの completion の capability も Agent VM に配られる。`completionCapability` が id を 1 つしか取れない場合は、4 つを参照する capability を 1 つ足す。frontmatter の `uses_capabilities` に 4 つの id を挙げ、本文は `{{capability:rc-intake-completion}}` の形の参照で 4 つを指し、「4 つすべてが完了なら完了」と書く。段階の capability は変えずに済む。`completionCapability` が複数の id を取れる場合は、4 つを並べるだけで済む。
+- 評価の結果が否のときの扱い（ヒトが先へ進められるか）は、Kanban の Soft proceed の動作に従う。本仕様では決めない。
 
 ### 4. 決定ログ
 
-仮に、カードのブランチの `docs/requirement-change/decision-log.yaml` に置く。カードごとにブランチが分かれるので、パスは固定にする。構造の概要は次のとおりである。
+カードのブランチの `docs/requirement-change/decision-log.yaml` に置く。カードごとにブランチが分かれるので、パスは固定にする。部品は、決定ログを書いた後に `git add` まで行う。構造の概要は次のとおりである。
 
 ```yaml
 version: 1
@@ -383,7 +420,7 @@ agreed:
   measurement_period: ""
 ```
 
-- YAML にするのは、completion の Manifest の完了条件を、項目の有無で機械的に確かめられるようにするためである。ヒトへの報告は、部品がこの内容から文章にして返す。
+- YAML にするのは、評価のセッションが完了条件を項目の有無で確かめやすくするためである。ヒトへの報告は、部品がこの内容から文章にして返す。
 - R11 の 3 つの値は、`agreement.decision`、`runs[].trigger`、`runs[]` の時刻と `agreement.at` から数える。Kanban がカードの移動の履歴を残すなら、待ち時間はそちらから取る（`backlog:e5768111-2ed4-4e68-8b2a-4b3cadee1d24`）。
 
 ### 5. 検査スクリプト
@@ -393,7 +430,7 @@ agreed:
 | ファイル | 役割 |
 | :--- | :--- |
 | `scripts/process/check_requirement_change_lanes.sh` | 入口。`--repo-root DIR` で対象のリポジトリを替えられる。`tt prompt tags` を呼び、Python の検査を呼ぶ |
-| `scripts/process/lib/requirement_change_lanes_check.py` | `lane_templates.yaml`、completion の Manifest、部品の frontmatter と本文を PyYAML で読み、決まりを確かめる |
+| `scripts/process/lib/requirement_change_lanes_check.py` | `lane_templates.yaml` と、部品の frontmatter と本文を PyYAML で読み、決まりを確かめる。completion の capability は、決まった見出しの下の箇条書きから値を読む |
 | `scripts/process/test/check_requirement_change_lanes_test.sh` | 自己試験。一時的なディレクトリに定義を写して壊し、検査が失敗することを確かめる |
 
 確かめる決まりは次のとおりである。違反ごとに `rc_lanes_check_failed rule=<決まり> file=<ファイル> detail=<内容>` を 1 行出す。最後の行は `rc_lanes_check_ok` か `rc_lanes_check_failed count=<件数>` にする。
@@ -402,15 +439,16 @@ agreed:
 | :--- | :--- | :--- |
 | `template-lanes` | `requirement-change` があり、7 つのレーンが R1 の順と title で並ぶ。最初のレーンだけがカードを作れる | R1 |
 | `general-task-unchanged` | `general-task` の 6 つのレーンの title と順が変わっていない | R1 |
-| `lane-stage` | 各レーンの `acsTags` が、completion の Manifest にある段階の id である。どの段階も、ちょうど 1 つのレーンに割り当てられている | R1、R10-5 |
+| `lane-stage` | 各レーンの `acsTags` が段階の id である。どの段階も、ちょうど 1 つのレーンに割り当てられている | R1、R10-5 |
+| `lane-completion` | 各レーンの `completionCapability` が、そのレーンの段階の id に `-completion` を付けたものである。その capability があり、その段階のタグを持つ | R1、R5-1、R5-2 |
 | `stage-order` | レーンの並びが段階の前提に反しない。ある段階の前提の段階は、同じレーンか、それより前のレーンにある | R3 |
-| `stage-requires` | Manifest の `requires` が R3 の表と同じで、循環が無い | R3、R10-6 |
+| `stage-requires` | completion の capability の「前提の段階」が R3 の表と同じで、循環が無い | R3、R10-6 |
 | `part-exists` | 段階ごとに、id とタグが段階の id と同じ procedure が 1 つある。`rc-common` と `rc-perf-viewpoints` があり、R4 のタグを持つ | R4 |
 | `part-tags` | 部品に `baseline` のタグが無い。`tt prompt tags` が 7 つのタグを出し、`baseline` に `rc-` で始まる部品が無い | R4-3 |
 | `part-sections` | procedure が 5 つの見出しを持つ | R4 |
-| `viewpoint-coverage` | Manifest の `viewpoints` が R2 の表と同じである。12 の観点がどれも 1 つ以上の段階にある。各観点の id が、その段階の procedure か `rc-perf-viewpoints` の本文にある | R2、R5 |
-| `manifest-fields` | Manifest の各段階が 5 つの項目を持ち、`human_agreement` が 3 つの値のどれかで、R5 の割り当てと同じである | R5 |
-| `lane-independent` | 部品の本文に「レーン」と `lane` の語が無い | R10-2 |
+| `completion-sections` | completion の capability が 6 つの見出しを持ち、「ヒトの合意」が 3 つの値のどれか 1 つで、R5-5 の割り当てと同じである | R5 |
+| `viewpoint-coverage` | completion の capability の「観点」が R2 の表と同じである。12 の観点がどれも 1 つ以上の段階にある。各観点の id が、その段階の procedure か `rc-perf-viewpoints` の本文にある | R2、R5 |
+| `lane-independent` | 部品と completion の capability の本文に「レーン」と `lane` の語が無い | R10-2 |
 
 `scripts/process/build.sh` の `main` で、`check_form_app_android` の後に、この検査と自己試験を呼ぶ関数を足す。失敗したら `FAILED=true` にする。
 
@@ -418,14 +456,14 @@ agreed:
 
 | 点 | 仮の扱い | backlog |
 | :--- | :--- | :--- |
-| `acsTags` の書式。1 つのレーンに複数のタグを付けられるか。`baseline` が暗黙に足されるか | YAML の配列で書く | `backlog:07d507dc-651b-41f8-a781-99abde97d2cf` |
-| completion の Manifest の書式と置き場所 | `.kotoshiro/kanban/completion_manifests.yaml` に段階を key にして置く | `backlog:ba1e726b-016a-4f87-846b-8b41b4e86ba9` |
+| `lane_templates.yaml` での `acsTags` の書き方。1 つのレーンに複数のタグを付けられるか。レーンのタグに加えて `baseline` が配られるか | YAML の配列で書く | `backlog:07d507dc-651b-41f8-a781-99abde97d2cf` |
+| `completionCapability` と laneEvents の書き方。複数の id を取れるか。評価が始まるきっかけ、結果の形、結果が否のときにヒトが先へ進められるか | レーンごとに `completionCapability` に id を 1 つ書く | `backlog:ba1e726b-016a-4f87-846b-8b41b4e86ba9` |
 | 1 つのレーンの中でのヒトとのやり取り、カードの差し戻し、移動の履歴 | やり取りと差し戻しはできる前提で書く。できない場合に備えて、部品をやり直せる作りにする | `backlog:e5768111-2ed4-4e68-8b2a-4b3cadee1d24` |
-| レーンをまたぐ決定ログの引き継ぎ | カードのブランチの固定のパスに置き、部品が `git add` まで行う | `backlog:d682d911-713f-4d24-83db-472c839c2558` |
+| 新しく作った決定ログが、ジョブのコミットに含まれるか | 部品が `git add` まで行う | `backlog:d682d911-713f-4d24-83db-472c839c2558` |
 | 参照元が PoC で用意されるか | 無い観点は「判定不能」と報告する | `backlog:17915259-ac4b-4f50-91a4-a374dee5b7f6` |
 | レーン数（7 か 6 か） | 7 とする | `backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316` |
 
-上の 4 つ（`acsTags`、completion の Manifest、レーンとカードの動作、決定ログの引き継ぎ）は Kanban 側の仕様である。実装計画を作る前に確かめる。
+上の 4 つは Kanban 側の仕様である。実装計画を作る前に確かめる。
 
 ## 検証シナリオ (Verification Scenarios)
 
@@ -435,24 +473,27 @@ agreed:
 2. 自己試験の中で、定義を一時的なディレクトリに写して壊し、検査がそれぞれ失敗することを確かめる。
    1. `requirement-change` のレーンを 1 つ消すと、`rule=template-lanes` で失敗する。
    2. `UI実装` を `KPIと測定の確定` より前に動かすと、`rule=stage-order` で失敗する。
-   3. レーンの `acsTags` を Manifest に無い id にすると、`rule=lane-stage` で失敗する。
-   4. `procedures/rc-kpi.md` を消すと、`rule=part-exists` で失敗する。
-   5. 部品のタグに `baseline` を足すと、`rule=part-tags` で失敗する。
-   6. Manifest の `rc-target-fit` の `viewpoints` から `a3` を消すと、`rule=viewpoint-coverage` で失敗する。
-   7. Manifest の `rc-kpi` の `human_agreement` を `never` にすると、`rule=manifest-fields` で失敗する。
-   8. Manifest の `rc-intake` の `requires` に `rc-summary` を足すと、`rule=stage-requires` で失敗する。
-   9. 部品の本文に「次のレーンへ進める」と書くと、`rule=lane-independent` で失敗する。
-   10. `general-task` のレーンを 1 つ消すと、`rule=general-task-unchanged` で失敗する。
+   3. レーンの `acsTags` を段階に無い id にすると、`rule=lane-stage` で失敗する。
+   4. レーンの `completionCapability` を別の段階のものにすると、`rule=lane-completion` で失敗する。
+   5. `rc-kpi-completion` のタグを `rc-perf` にすると、`rule=lane-completion` で失敗する。
+   6. `procedures/rc-kpi.md` を消すと、`rule=part-exists` で失敗する。
+   7. 部品のタグに `baseline` を足すと、`rule=part-tags` で失敗する。
+   8. `rc-target-fit-completion` の「観点」から `a3` を消すと、`rule=viewpoint-coverage` で失敗する。
+   9. `rc-kpi-completion` の「ヒトの合意」を `never` にすると、`rule=completion-sections` で失敗する。
+   10. `rc-intake-completion` の「前提の段階」に `rc-summary` を足すと、`rule=stage-requires` で失敗する。
+   11. completion の capability から「成果物」の見出しを消すと、`rule=completion-sections` で失敗する。
+   12. 部品の本文に「次のレーンへ進める」と書くと、`rule=lane-independent` で失敗する。
+   13. `general-task` のレーンを 1 つ消すと、`rule=general-task-unchanged` で失敗する。
 3. `tt prompt update --target cursor`、`--target codex`、`--target antigravity` を、タグを指定せずに流す。`.cursor/`・`.codex/`・`.agent/` に差分が出ない。
 4. （以下はユーザーが行う受け入れ。未確認の点が決着した後に行う）Kanban で `requirement-change` のテンプレートからボードを作る。7 つのレーンが R1 の順に並ぶ。
-5. 「要件登録」でカードを作り、「CVR を上げるため、申込画面のボタンの位置を変えたい」と入力する。AI は、目的、対象の画面、改修の内容を抽出し、解決したい課題と KPI の定義が足りないことを指摘する。ヒトが補うと、段階が完了になる。
+5. 「要件登録」でカードを作り、「CVR を上げるため、申込画面のボタンの位置を変えたい」と入力する。AI は、目的、対象の画面、改修の内容を抽出し、解決したい課題と KPI の定義が足りないことを指摘する。この時点で completion の評価は、必須の項目が欠けているとして完了にしない。ヒトが補うと、評価が完了になる。
 6. カードを「目的と改修対象の照合」へ進める。
-   - 参照元がある場合: AI は、申込画面の流入が少なく、離脱が手前の画面に集中していることを示し（`a2`・`a3` が「懸念あり」）、手前の画面の改修を提案する。ヒトが対象の画面を手前の画面に変えて合意すると、段階が完了になり、合意が「変えた」と記録される。
+   - 参照元がある場合: AI は、申込画面の流入が少なく、離脱が手前の画面に集中していることを示し（`a2`・`a3` が「懸念あり」）、手前の画面の改修を提案する。ヒトの合意が記録されるまで、completion の評価は完了にしない。ヒトが対象の画面を手前の画面に変えて合意すると、評価が完了になり、合意が「変えた」と記録される。
    - 参照元が無い場合: AI は `a2`・`a3` を「判定不能」と報告し、足りない参照元を挙げる。数値は出さない。
-7. カードを「KPIと測定の確定」へ進める。AI は現状値、目標値、測定方法、期間を提案する。ヒトが合意すると、合意した内容が決定ログに残る。
-8. カードを「性能リスクの見積もり」へ進める。懸念が無ければ、ヒトの合意なしで段階が完了になる。懸念があれば、ヒトが進めるかを決める。
+7. カードを「KPIと測定の確定」へ進める。AI は現状値、目標値、測定方法、期間を提案する。ヒトが合意すると、合意した内容が決定ログに残り、評価が完了になる。
+8. カードを「性能リスクの見積もり」へ進める。懸念が無ければ、ヒトの合意なしで評価が完了になる。懸念があれば、ヒトが進めるかを決めるまで完了にならない。
 9. カードを「UI実装」へ進める。AI はソースコードの修正案とプロトタイプ画面案を出し、修正案に対する `i1`・`i2` の結果を報告する。
-10. カードを「UIプロトタイプ確認」へ進める。ヒトが「隣の画面にも同じボタンを置きたい」と指示する。対象の画面が変わるので、AI は要件の構造化からやり直すことを提案する。カードを「要件登録」へ戻すと、`rc-target-fit` 以降の段階が「古い」になり、やり直しの履歴が残る。
+10. カードを「UIプロトタイプ確認」へ進める。ヒトが「隣の画面にも同じボタンを置きたい」と指示する。対象の画面が変わるので、AI は要件の構造化からやり直すことを提案する。カードを「要件登録」へ戻すと、`rc-target-fit` 以降の段階が「古い」になり、やり直しの履歴が残る。古い段階の completion の評価は、やり直すまで完了にならない。
 11. やり直しの後、カードを「検討内容まとめ」まで進める。AI は、検討内容と方針、合意した KPI と測定方法、次工程への申し送りをまとめる。
 12. 決定ログから、境目ごとの 3 つの値（ヒトが内容を変えた回数、後続のやり直しの回数、待ち時間）を数えられる。この例では、「目的と改修対象の照合」の後の境目で、ヒトが内容を変えた回数が 1 になる。
 
@@ -460,16 +501,16 @@ agreed:
 
 | 要件 | 確かめ方（自動） |
 | :--- | :--- |
-| R1 | `template-lanes`、`general-task-unchanged`、`lane-stage`（シナリオ 2-1、2-3、2-10） |
-| R2 | `viewpoint-coverage`（シナリオ 2-6） |
-| R3 | `stage-order`、`stage-requires`（シナリオ 2-2、2-8） |
-| R4 | `part-exists`、`part-tags`、`part-sections`（シナリオ 2-4、2-5）。出力が変わらないことはシナリオ 3 |
-| R5 | `manifest-fields`、`viewpoint-coverage`（シナリオ 2-6、2-7） |
-| R10 | `lane-independent`、`lane-stage`、`stage-requires`（シナリオ 2-9） |
+| R1 | `template-lanes`、`general-task-unchanged`、`lane-stage`、`lane-completion`（シナリオ 2-1、2-3、2-4、2-13） |
+| R2 | `viewpoint-coverage`（シナリオ 2-8） |
+| R3 | `stage-order`、`stage-requires`（シナリオ 2-2、2-10） |
+| R4 | `part-exists`、`part-tags`、`part-sections`（シナリオ 2-6、2-7）。出力が変わらないことはシナリオ 3 |
+| R5 | `lane-completion`、`completion-sections`、`viewpoint-coverage`（シナリオ 2-5、2-8、2-9、2-11） |
+| R10 | `lane-independent`、`lane-stage`、`stage-requires`（シナリオ 2-12） |
 | R12 | `scripts/process/test/check_requirement_change_lanes_test.sh` が通る |
-| R6・R7・R8・R9・R11 | 部品の本文に書く決まりで、Kanban の上でしか動かせない。自動では、procedure が決まった見出しを持つこと（`part-sections`）までを確かめる。動作は、シナリオ 4〜12 の受け入れで確かめる |
+| R6・R7・R8・R9・R11 | 部品の本文に書く決まりで、Kanban の上でしか動かせない。自動では、procedure と completion の capability が決まった見出しを持つこと（`part-sections`、`completion-sections`）までを確かめる。動作は、シナリオ 4〜12 の受け入れで確かめる |
 
-R6〜R9 と R11 を自動で確かめるには、Kanban のジョブを手元で動かす手段が要る。その手段が分かった時点で、試験を足す。
+R6〜R9 と R11 を自動で確かめるには、Kanban のジョブと評価のセッションを手元で動かす手段が要る。その手段が分かった時点で、試験を足す。
 
 ### ビルド・全体検証
 
