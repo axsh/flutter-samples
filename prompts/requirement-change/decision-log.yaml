@@ -1,0 +1,46 @@
+version: 1
+card_id: "b87eddc8-2549-43d8-83fd-9c80cf338a29"
+requirement:
+  purpose: ""
+  problem: ""
+  business_requirements: []
+  target_screens: []
+  change_summary: ""
+  kpi_name: ""
+stages:
+  rc-intake:
+    status: needs-human
+    viewpoints:
+      requirement-what:
+        result: undeterminable
+        evidence: >-
+          カードはタイトル "test002" のみで、本文は未設定。担当者からのお返事もまだ無いため、
+          どの画面にどんな改修を行うかを判断できる材料が無い。
+      requirement-why:
+        result: undeterminable
+        evidence: >-
+          改修が必要な理由（目的・困りごと）を示す記述がカード・コメントのいずれにも無い。
+      u1:
+        result: undeterminable
+        evidence: >-
+          目的が未確定のため、対応する指標を 1 つに絞れるかを判断できない。
+          指標の候補出しは目的を伺ってから行う。
+    proposals: []
+    agreement:
+      decision: ""
+      note: ""
+      at: ""
+    artifacts:
+      check-report: prompts/requirement-change/check-report/rc-intake.md
+    runs:
+      - trigger: first
+        at: "2026-11-29T18:10:55+00:00"
+        note: >-
+          初回の聞き取り。目的・困りごと・変えたい画面の 3 点を質問。
+          対象アプリ form_app の画面一覧をソースコードから読み取り、画面の候補として提示した。
+agreed:
+  confirmed_target_screens: []
+  kpi_baseline: ""
+  kpi_target: ""
+  measurement_method: ""
+  measurement_period: ""
