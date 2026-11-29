@@ -3,9 +3,9 @@ apiVersion: agent.meta/v1
 kind: capability
 id: rc-ui-impl
 uid: e4c4b677-1daf-4708-bb3f-754f1bcd22bc
-title: "UI実装"
+title: "試作画面を作る"
 description: >-
-  ソースの修正案とプロトタイプを作り、i1 と i2 を確かめ直す。
+  ここまでに決めた内容で、Cardbot が変更の案と試作画面を作ります。数分かかります。
 body: inline
 tags:
   - rc-ui-impl

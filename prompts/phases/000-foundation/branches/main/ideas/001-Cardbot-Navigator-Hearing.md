@@ -1,4 +1,4 @@
-# 001 Cardbot をナビゲーターにする: 役割の定義、要件の聞き取り、ボタンの名前とレーンの説明文
+# 001 Cardbot をナビゲーターにする: 役割の定義、要件の聞き取り、ボタンの名前と説明、レーンの説明文
 
 ## 背景 (Background)
 
@@ -33,13 +33,15 @@
 
 ### ボタンとレーンの説明文について、Kanban の文書で分かったこと
 
-kanban-demo の `docs/lane-templates-yaml.md`（2026-11-29 に、ユーザーの指示で読んだ）から、次のことが分かった。
+kanban-demo の `docs/lane-templates-yaml.md`（2026-11-29 と、追記後の 2026-11-30 に、ユーザーの指示で読んだ）から、次のことが分かった。
 
 | 点 | 内容 |
 | :--- | :--- |
-| ボタンの名前 | `laneTaskCapability` のボタンは「Run Task」（常に表示）、`kickoffCapability` のボタンは「Start」（レーンに入った直後だけ表示）になる。YAML に、名前や説明を書く項目は無い |
-| `laneEvents` | YAML に書いてはならない。書くと YAML の読み込みに失敗し、ボードを作れない |
-| 名前を変える方法 | ボードを作った後、レーン設定の「Register Skills」で、ボタンの追加・名前・表示の条件を変えられる。ボードごとの手作業である。説明文を付けられるかは、文書に書かれていない |
+| ボタンの文言 | ボタンは、名前（`buttonLabel`）と説明（`description`）を持つ。名前はボタンと確認ダイアログの題に、説明はボタンの隣と確認ダイアログの本文に出る |
+| YAML から作られるボタン | `laneTaskCapability` のボタンは、名前「Run Task」、説明なし、常に表示になる。`kickoffCapability` のボタンは、名前「Start」、説明なし、レーンに入った直後だけ表示になる。YAML に、名前や説明を書く項目は無い |
+| `laneEvents` | 名前と説明を書ける、意図された書き方である。ただし、いまは YAML に書いてはならない。書くと YAML の読み込みに失敗し、ボードを作れない。受け付ける決定は Kanban 側の Spec 063 (P8) にある |
+| 文言を変える方法 | ボードを作った後、レーン設定の「Register Skills」で、ボタンの名前（Button Label）・説明（Description）・表示の条件を変えられる。ボードごとの手作業である |
+| capability からの写し | Register Skills でスキルを足すとき、名前と説明が空なら、capability の `title` と `description` が初期値として写されることがある。空でない値は上書きされない |
 | レーンの `description` | レーンの目標として画面に表示される。あわせて、`@cardbot` のプロンプトに差し込まれる |
 | 既存のボード | YAML を変えても、作成済みのボードは書き換わらない。レーン設定で直す |
 | 知らない項目 | YAML の知らない項目は、どの階層でも無視される |
@@ -160,23 +162,24 @@ kanban-demo の `docs/lane-templates-yaml.md`（2026-11-29 に、ユーザーの
 
 - **R7 進めてよい条件の結果の文言**: proceed の capability（7 つ）に、「結果の書き方」の見出しを足し、`reason_ja` と `missing_items` を R3 に従って書くよう定める。項目 id ではなく R3-5 の呼び方を使う。判定の条件は変えない（R5-7 の `rc-intake` の合意を除く）。共通の決まりを参照する形にせず、各 proceed の capability に直接書く。評価のセッションが共通の決まりを読むかが分からないためである。
 
-- **R8 ボタンの名前**: `requirement-change` の 7 つのレーンのアクションのボタンは、次の名前で表示する。
+- **R8 ボタンの名前と説明**: `requirement-change` の 7 つのレーンのアクションのボタンは、次の名前と説明で表示する。
 
-  | レーン | ボタンの名前 |
-  | :--- | :--- |
-  | 要件登録 | 要件の整理を相談する |
-  | 目的と改修対象の照合 | 変える画面が目的に合うか確かめる |
-  | KPIと測定の確定 | 成果の測り方を相談する |
-  | 性能リスクの見積もり | 表示の速さへの影響を確かめる |
-  | UI実装 | 試作画面を作る |
-  | UIプロトタイプ確認 | 試作画面の確認を進める |
-  | 検討内容まとめ | 検討結果をまとめる |
+  | レーン | ボタンの名前 | ボタンの説明 |
+  | :--- | :--- | :--- |
+  | 要件登録 | 要件の整理を相談する | Cardbot が、改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。 |
+  | 目的と改修対象の照合 | 変える画面が目的に合うか確かめる | 変えたい画面が目的に合っているかを Cardbot が調べ、より効果のありそうな画面があればご提案します。 |
+  | KPIと測定の確定 | 成果の測り方を相談する | 成果を測る指標について、現在の数値・目標・測り方・測る期間の案を Cardbot がお出しします。 |
+  | 性能リスクの見積もり | 表示の速さへの影響を確かめる | この改修で画面の表示が遅くならないかを Cardbot が見積もり、心配な点があればお知らせします。 |
+  | UI実装 | 試作画面を作る | ここまでに決めた内容で、Cardbot が変更の案と試作画面を作ります。数分かかります。 |
+  | UIプロトタイプ確認 | 試作画面の確認を進める | 試作画面へのご要望を Cardbot が反映します。ご要望は、先にコメントでお知らせください。 |
+  | 検討内容まとめ | 検討結果をまとめる | ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。 |
 
-  1. YAML ではボタンの名前を書けない。このため、ボードを作った人が、作成の直後に、レーン設定の「Register Skills」で 7 つのレーンのボタンの名前を上の表のとおりに直す。作成済みのボードも、同じ方法で直す。
+  1. YAML ではボタンの名前と説明を書けない。このため、ボードを作った人が、作成の直後に、レーン設定の「Register Skills」で、7 つのレーンのボタンの Button Label と Description を上の表のとおりに設定する。作成済みのボードも、同じ方法で直す。
   2. `lane_templates.yaml` には、`laneEvents` を書かない。`laneTaskCapability`・`completionCapability` の書き方は変えない。
-  3. この手順を、ボードを作る人が読める場所に置く。`lane_templates.yaml` の `requirement-change` の直前に、表と手順をコメントとして書く。
-  4. 手で直すので、直し忘れが起こりうる。ボタンが「Run Task」のままでも、押すと何が起こるかが担当者に分かるように、レーンの説明文に書く（R9）。
-  5. YAML からボタンの名前と説明を設定できるようにすることを、Kanban の運営者に依頼する（`backlog:07e04a9a-9b7d-4d4f-8120-050750cde9a1`）。Register Skills でボタンに説明文を付けられるかも、あわせて確かめる。
+  3. この手順を、ボードを作る人が読める場所に置く。`lane_templates.yaml` の `requirement-change` の直前に、手順と、レーンごとの名前と説明をコメントとして書く。
+  4. 段階の capability の `title` をボタンの名前に、`description` をボタンの説明に合わせる。Register Skills でスキルを足し直すときに、初期値として写されることがあるためである。YAML から作られたボタンは名前が「Run Task」で空でないので、写しでは直らない。1 の手作業は要る。
+  5. 手で直すので、直し忘れが起こりうる。ボタンが「Run Task」のままでも、押すと何が起こるかが担当者に分かるように、レーンの説明文に書く（R9）。
+  6. Kanban が YAML の `laneEvents` を受け付けるようになったら、YAML に書く形へ切り替える（`backlog:07e04a9a-9b7d-4d4f-8120-050750cde9a1`）。
 
 - **R9 レーンの説明文**: 7 つのレーンの `description` を、次の文に書き直す。説明文は、画面に表示されるうえ、Cardbot のプロンプトにも差し込まれる。このため、R3 に従って書き、ボタンを押すと何が起こるかを伝える文にする。ボタンの名前は書かない。名前を直す前と後のどちらでも、文が合うようにするためである。
 
@@ -205,7 +208,7 @@ kanban-demo の `docs/lane-templates-yaml.md`（2026-11-29 に、ユーザーの
 
 ### 対象外
 
-- Kanban 側（kanban-demo）の変更。YAML からボタンの名前と説明を設定できるようにすることは、運営者に依頼する（`backlog:07e04a9a-9b7d-4d4f-8120-050750cde9a1`）。
+- Kanban 側（kanban-demo）の変更。YAML の `laneEvents` を受け付ける対応は、Kanban 側の Spec 063 (P8) で扱われる（`backlog:07e04a9a-9b7d-4d4f-8120-050750cde9a1`）。
 - `general-task` テンプレート。レーンに ACS もアクションのボタンも無いためである。
 - テンプレートの `title`・`description`（英語）の書き直し。
 - 統合版のテンプレート（`backlog:b70f9bf1-406b-4cf9-8aae-5fc2c1de1d88`）。
@@ -225,7 +228,7 @@ flowchart TB
     stage["段階の capability 7 つ<br/>担当者とのやり取り（伝える・尋ねる・お願いする）"]
     proceed["proceed の capability 7 つ<br/>結果の書き方"]
   end
-  tpl["lane_templates.yaml<br/>レーンの説明文、ボタンの名前を直す手順"]
+  tpl["lane_templates.yaml<br/>レーンの説明文、ボタンの名前と説明を設定する手順"]
   job["ジョブ（ボタン、または @cardbot のコメント）"]
   eval["進めてよい条件の評価"]
   nav -->|"常に効く"| job
@@ -305,8 +308,8 @@ tags:
 
 ### 4. ボタンの名前とレーンの説明文
 
-- `lane_templates.yaml` で変えるのは、7 つのレーンの `description`（R9）と、`requirement-change` の直前に足すコメント（R8-3）だけである。`laneTaskCapability`・`completionCapability`・`acsTags`・`nextLane` は変えない。
-- ボタンの名前は、ボードの作成後に Register Skills で直す（R8-1）。本リポジトリのファイルでは設定できないので、自動の検査の対象にしない。
+- `lane_templates.yaml` で変えるのは、7 つのレーンの `description`（R9）と、`requirement-change` の直前に足すコメント（R8-3）だけである。段階の capability は、frontmatter の `title` と `description` を R8 の表に合わせる（R8-4）。`laneTaskCapability`・`completionCapability`・`acsTags`・`nextLane` は変えない。
+- ボタンの名前と説明は、ボードの作成後に Register Skills で設定する（R8-1）。ボード上の設定は、本リポジトリからは確かめられない。自動の検査は、手順のコメントと、段階の capability の `title`・`description` が、R8 の表と一致することまでを確かめる。
 - YAML に独自の項目（ボタンの名前など）を足す方法は取らない。Kanban は知らない項目を無視するので害は無いが、画面には反映されず、設定できているように見えてしまうためである。
 - 作成済みのボードは、YAML を変えても書き換わらない。説明文も、レーン設定で直す。
 - `lane_templates.yaml` は Agent VM の定義ハッシュに入らないので、この変更でイメージは作り直しにならない。
@@ -321,6 +324,7 @@ tags:
 | `term-table` | 新規 | 共通の決まりの「項目の呼び方」に、R3-5 の 11 の項目 id と呼び方が、表のとおりに対で書かれている | R3-5 |
 | `no-hito` | 新規 | `rc-` で始まる capability（frontmatter を含む）、共通の決まり、`lane_templates.yaml` に「ヒト」の語が無い | R10 |
 | `no-lane-events` | 新規 | `lane_templates.yaml` のどのレーンにも `laneEvents` が無い | R8-2 |
+| `button-text` | 新規 | `lane_templates.yaml` のコメントに、7 つのボタンの名前と説明がある。段階の capability の `title` と `description` が、R8 の表と一致する | R8-3、R8-4 |
 | `part-sections` | 変更 | 段階の capability の見出しが新しい 5 つである。「担当者とのやり取り」に 3 つの小見出しがある | R6 |
 | `proceed-sections` | 変更 | 見出しが「担当者の合意」に変わり、「結果の書き方」が足されている。`rc-intake` の合意が `always` である | R5-7、R7、R10 |
 | `template-lanes` | 変更 | `description` が R9 の表と一致する | R9 |
@@ -332,7 +336,7 @@ tags:
 
 | 点 | 仮の扱い | backlog |
 | :--- | :--- | :--- |
-| YAML からボタンの名前と説明を設定できるようになるか。Register Skills でボタンに説明文を付けられるか | ボタンの名前は、ボードの作成後に手で直す。押すと何が起こるかは、レーンの説明文に書く | `backlog:07e04a9a-9b7d-4d4f-8120-050750cde9a1` |
+| Kanban が YAML の `laneEvents` を受け付けるようになる時期 | ボタンの名前と説明は、ボードの作成後に Register Skills で手で設定する | `backlog:07e04a9a-9b7d-4d4f-8120-050750cde9a1` |
 | rc のタグを付けた policy が、Agent VM のジョブと評価のセッションに読み込まれるか | policy として置き、Kanban 上の受け入れで確かめる | `backlog:a7ec9ed4-63cd-4631-aebc-3bee7e9b887b` |
 
 ## 検証シナリオ (Verification Scenarios)
@@ -351,10 +355,14 @@ tags:
    10. 段階の capability から「尋ねること」の小見出しを消すと、`rule=part-sections` で失敗する。
    11. proceed の capability から「結果の書き方」の見出しを消すと、`rule=proceed-sections` で失敗する。
    12. `rc-intake-proceed` の「担当者の合意」を `never` にすると、`rule=proceed-sections` で失敗する。
+   13. 段階の capability の `title` を別の文にすると、`rule=button-text` で失敗する。
+   14. 段階の capability の `description` を別の文にすると、`rule=button-text` で失敗する。
+   15. `lane_templates.yaml` のコメントのボタンの名前を別の文にすると、`rule=button-text` で失敗する。
+   16. `lane_templates.yaml` のコメントからボタンの説明の行を消すと、`rule=button-text` で失敗する。
 3. `tt prompt update --target cursor`、`--target codex`、`--target antigravity` を、タグを指定せずに流す。`.cursor/`・`.codex/`・`.agent/` に差分が出ない。
 4. （以下はユーザーが行う受け入れ）Kanban で `requirement-change` のテンプレートからボードを作る。
    1. 作成の直後は、7 つのレーンのボタンが「Run Task」と表示される。各レーンの説明文が R9 の文で表示され、ボタンを押すと何が起こるかが読める。
-   2. `lane_templates.yaml` のコメントの手順に従い、レーン設定の Register Skills で、7 つのレーンのボタンの名前を R8 の表のとおりに直す。直した後、ボードに「Run Task」のボタンが無い。
+   2. `lane_templates.yaml` のコメントの手順に従い、レーン設定の Register Skills で、7 つのレーンのボタンの名前と説明を R8 の表のとおりに設定する。設定した後、ボードに「Run Task」のボタンが無く、ボタンの隣と確認ダイアログに説明が出る。
 5. 「要件登録」でカードを作り、タイトルだけを「test000」とし、本文は空にする。ボタン「要件の整理を相談する」を押す。Cardbot の返信は、次を満たす。
    1. あいさつ、この工程ですること、質問、お返事の方法の順に書かれている。
    2. 質問は 3 問までで、どの質問にも例が付いている。
@@ -385,7 +393,7 @@ tags:
 | R5 | `part-sections`、`proceed-sections`（シナリオ 2-10、2-12）。聞き取りの進み方は受け入れ（シナリオ 5〜9） |
 | R6 | `part-sections`（シナリオ 2-10）。返信の内容は受け入れ（シナリオ 10、11、13） |
 | R7 | `proceed-sections`（シナリオ 2-11）。結果の文面は受け入れ（シナリオ 5-5） |
-| R8 | `no-lane-events`（シナリオ 2-8）。ボタンの名前は Kanban の画面で手で設定するので、自動では確かめられない。受け入れ（シナリオ 4-2） |
+| R8 | `no-lane-events`、`button-text`（シナリオ 2-8、2-13〜2-16）。ボード上のボタンは Kanban の画面で手で設定するので、自動では確かめられない。受け入れ（シナリオ 4-2） |
 | R9 | `template-lanes`、`no-hito`（シナリオ 2-7、2-9）。画面の表示は受け入れ（シナリオ 4-1） |
 | R10 | `no-hito`、`part-sections`、`proceed-sections`（シナリオ 2-6、2-7） |
 | R11 | `rc-common` の本文に書く決まりで、Kanban の上でしか動かせない。受け入れ（シナリオ 7、8）で、カードのブランチの検討の記録を見て確かめる |

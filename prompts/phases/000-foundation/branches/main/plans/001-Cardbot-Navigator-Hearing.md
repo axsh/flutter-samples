@@ -429,3 +429,25 @@ tags:
 
 - 作成済みのボードは書き換わらない。新しいボードを作るか、レーン設定で説明文とボタンの名前を直す。
 - Agent VM のイメージは作り直しにならない（`lane_templates.yaml` も `prompts/manifest` も定義ハッシュに入らない）。
+
+## 追補（2026-11-30）: ボタンの説明と、capability の title・description
+
+kanban-demo の `docs/lane-templates-yaml.md` の追記で、ボタンが名前（`buttonLabel`）と説明（`description`）を持ち、どちらも Register Skills で設定できると分かった。ユーザーの選択に従い、仕様 001 の R8 を直したうえで、次を足した。
+
+| 変更 | ファイル | 内容 |
+| :--- | :--- | :--- |
+| 手順のコメント | `.kotoshiro/kanban/lane_templates.yaml` | レーンごとに `Button Label` と `Description` を並べる形に書き直した |
+| 段階の capability | `prompts/manifest/code_content/capabilities/rc-<stage>.md`（7 つ） | frontmatter の `title` をボタンの名前に、`description` をボタンの説明にした。本文の見出し（`#`）は変えていない |
+| 検査 | `scripts/process/lib/requirement_change_lanes_check.py` | 定数 `BUTTON_LABELS`・`BUTTON_DESCRIPTIONS` と、rule `button-text` を足した |
+| 自己試験 | `scripts/process/test/check_requirement_change_lanes_test.sh` | 壊し方を 4 つ足した（`button-title`・`button-description`・`button-comment-label`・`button-comment-description`） |
+
+rule `button-text` は、次を確かめる。
+
+1. `lane_templates.yaml` のコメントの行（`#` で始まる行）に、7 つのボタンの名前と説明がそれぞれある。無ければ `detail=comment-missing-label[i]` または `detail=comment-missing-description[i]`。
+2. 段階の capability の `title` がボタンの名前と一致する。違えば `detail=title want=… got=…`。
+3. 段階の capability の `description`（前後の空白を除く）がボタンの説明と一致する。違えば `detail=description-mismatch`。
+
+検証の結果: 実装の前に検査を先に直し、21 件の違反で失敗することを確かめた。実装の後、`./scripts/process/build.sh` は成功し、自己試験の `PASS:` は 36 行（健全 1、壊し方 35）になった。総合判定は、上の「実施結果と総合判定」と同じく ⚠️ 条件付き確認完了である。ボード上のボタンの文言は手で設定するもので、Kanban 上の受け入れでしか確かめられない。
+
+残る限界: capability の `title` と `description` が写されるのは、Register Skills でスキルを足すときに、名前と説明が空の場合だけである。YAML から作られたボタンは名前が「Run Task」なので、写しでは直らない。
+

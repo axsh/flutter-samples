@@ -3,9 +3,9 @@ apiVersion: agent.meta/v1
 kind: capability
 id: rc-target-fit
 uid: d6804e07-8a3c-48fa-b52f-c7f19577692c
-title: "目的と改修対象の照合"
+title: "変える画面が目的に合うか確かめる"
 description: >-
-  目的の指標と改修対象の画面を、画面遷移と統計データに照らす。
+  変えたい画面が目的に合っているかを Cardbot が調べ、より効果のありそうな画面があればご提案します。
 body: inline
 tags:
   - rc-target-fit

@@ -3,9 +3,9 @@ apiVersion: agent.meta/v1
 kind: capability
 id: rc-kpi
 uid: 8e1ad0d4-4ad6-424a-b1d6-02e3544b46f1
-title: "KPIと測定の確定"
+title: "成果の測り方を相談する"
 description: >-
-  KPI の現状値と目標・測定方法・期間を提案し、合意を記録する。
+  成果を測る指標について、現在の数値・目標・測り方・測る期間の案を Cardbot がお出しします。
 body: inline
 tags:
   - rc-kpi

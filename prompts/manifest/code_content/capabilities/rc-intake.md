@@ -3,9 +3,9 @@ apiVersion: agent.meta/v1
 kind: capability
 id: rc-intake
 uid: 94d5e6a2-6766-4856-af9c-390fa68d97f8
-title: "要件の聞き取りと整理"
+title: "要件の整理を相談する"
 description: >-
-  担当者への聞き取りで、目的・お困りのこと・画面・変えたい内容・条件・指標を一緒に整理する。
+  Cardbot が、改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。
 body: inline
 tags:
   - rc-intake

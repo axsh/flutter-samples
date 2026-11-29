@@ -403,6 +403,52 @@ text = text + NL + "次のレーンへ進める" + NL
 p.write_text(text, encoding="utf-8")
 PY'
 
+# Button wording (set by hand in Register Skills) must stay in sync.
+expect_fail_rule button-title button-text \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-kpi.md")
+text = p.read_text(encoding="utf-8")
+old = "成果の測り方を相談する"
+assert old in text
+text = text.replace(old, "KPIと測定の確定", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule button-description button-text \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-kpi.md")
+text = p.read_text(encoding="utf-8")
+old = "案を Cardbot がお出しします。"
+assert old in text
+text = text.replace(old, "案を出す。", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule button-comment-label button-text \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+text = p.read_text(encoding="utf-8")
+old = "試作画面を作る"
+assert old in text
+text = text.replace(old, "試作する")
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule button-comment-description button-text \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+text = p.read_text(encoding="utf-8")
+lines = text.splitlines(keepends=True)
+kept = [x for x in lines if not (x.lstrip().startswith("#") and "数分かかります。" in x)]
+assert len(kept) == len(lines) - 1
+text = "".join(kept)
+p.write_text(text, encoding="utf-8")
+PY'
+
 # The baseline section of `tt prompt tags` must not list rc-* entities.
 case_dir="${workdir}/baseline-in-tags-output"
 seed_tree "${case_dir}"

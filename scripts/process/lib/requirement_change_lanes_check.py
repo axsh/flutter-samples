@@ -44,6 +44,27 @@ LANE_DESCRIPTIONS = [
     "試作画面へのご要望をコメントでお知らせください。ボタンを押すと、Cardbot がご要望を反映します。",
     "ボタンを押すと、ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。",
 ]
+# Action button label and description per lane (spec 001 R8). Kanban cannot seed
+# these from YAML yet, so they are set by hand in Register Skills; the stage
+# capability title/description carry the same text as the copy source.
+BUTTON_LABELS = [
+    "要件の整理を相談する",
+    "変える画面が目的に合うか確かめる",
+    "成果の測り方を相談する",
+    "表示の速さへの影響を確かめる",
+    "試作画面を作る",
+    "試作画面の確認を進める",
+    "検討結果をまとめる",
+]
+BUTTON_DESCRIPTIONS = [
+    "Cardbot が、改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。",
+    "変えたい画面が目的に合っているかを Cardbot が調べ、より効果のありそうな画面があればご提案します。",
+    "成果を測る指標について、現在の数値・目標・測り方・測る期間の案を Cardbot がお出しします。",
+    "この改修で画面の表示が遅くならないかを Cardbot が見積もり、心配な点があればお知らせします。",
+    "ここまでに決めた内容で、Cardbot が変更の案と試作画面を作ります。数分かかります。",
+    "試作画面へのご要望を Cardbot が反映します。ご要望は、先にコメントでお知らせください。",
+    "ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。",
+]
 EXPECTED_MODEL = "claude-opus-5"
 GENERAL_TASK_TITLES = ["ドラフト", "調査", "実装中", "確認", "リリース", "完了"]
 STAGE_REQUIRES: dict[str, list[str]] = {
@@ -296,6 +317,36 @@ def check_navigator(root: Path, failures: list[str]) -> None:
         fail(failures, "lane-independent", NAVIGATOR_REL, "lane-word-in-body")
 
 
+def check_button_text(
+    root: Path,
+    failures: list[str],
+    tpl_rel: str,
+    cap_rel: str,
+    caps: dict[str, tuple[Path, dict, str]],
+) -> None:
+    """Rule button-text: button wording is in the template comment and the stage capabilities."""
+    tpl_path = root / tpl_rel
+    tpl_text = tpl_path.read_text(encoding="utf-8") if tpl_path.is_file() else ""
+    for i, stage in enumerate(STAGE_ORDER):
+        label = BUTTON_LABELS[i]
+        desc = BUTTON_DESCRIPTIONS[i]
+        # The hand procedure for board creators lives in YAML comments.
+        comment_lines = [x for x in tpl_text.splitlines() if x.lstrip().startswith("#")]
+        if not any(label in x for x in comment_lines):
+            fail(failures, "button-text", tpl_rel, f"comment-missing-label[{i}]")
+        if not any(desc in x for x in comment_lines):
+            fail(failures, "button-text", tpl_rel, f"comment-missing-description[{i}]")
+        if stage not in caps:
+            continue
+        rel = f"{cap_rel}/{stage}.md"
+        meta = caps[stage][1]
+        if str(meta.get("title") or "") != label:
+            fail(failures, "button-text", rel, f"title want={label!r} got={meta.get('title')!r}")
+        got_desc = str(meta.get("description") or "").strip()
+        if got_desc != desc:
+            fail(failures, "button-text", rel, "description-mismatch")
+
+
 def check_forbidden_word(root: Path, failures: list[str], tpl_rel: str, cap_rel: str) -> None:
     """Rule no-hito: scan raw text (frontmatter included) of everything Cardbot reads."""
     targets = [root / tpl_rel, root / NAVIGATOR_REL]
@@ -423,6 +474,7 @@ def main() -> int:
 
     check_navigator(root, failures)
     check_forbidden_word(root, failures, tpl_rel, cap_rel)
+    check_button_text(root, failures, tpl_rel, cap_rel, caps)
 
     # lane-stage / lane-proceed / stage-order
     seen_stages: list[str] = []

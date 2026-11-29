@@ -3,9 +3,9 @@ apiVersion: agent.meta/v1
 kind: capability
 id: rc-summary
 uid: 985829ab-ebb8-4ceb-a15d-15751e3c4abd
-title: "検討内容まとめ"
+title: "検討結果をまとめる"
 description: >-
-  決定ログから検討内容・方針・次工程への申し送りをまとめる。
+  ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。
 body: inline
 tags:
   - rc-summary

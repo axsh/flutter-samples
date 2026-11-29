@@ -3,9 +3,9 @@ apiVersion: agent.meta/v1
 kind: capability
 id: rc-ui-review
 uid: 8d64b10d-406b-44e7-8f8b-62380fe3ee45
-title: "UIプロトタイプ確認"
+title: "試作画面の確認を進める"
 description: >-
-  担当者のご要望を反映し、必要なら要件の整理からやり直すことを提案する。
+  試作画面へのご要望を Cardbot が反映します。ご要望は、先にコメントでお知らせください。
 body: inline
 tags:
   - rc-ui-review

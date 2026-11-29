@@ -3,9 +3,9 @@ apiVersion: agent.meta/v1
 kind: capability
 id: rc-perf
 uid: 7e79faad-8d20-435f-ad76-f3ed96fdc892
-title: "性能リスクの見積もり"
+title: "表示の速さへの影響を確かめる"
 description: >-
-  確定した改修対象について性能の懸念を見積もる。
+  この改修で画面の表示が遅くならないかを Cardbot が見積もり、心配な点があればお知らせします。
 body: inline
 tags:
   - rc-perf
