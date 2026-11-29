@@ -235,7 +235,7 @@
     "local_id": "007",
     "slug": "",
     "title": "rc のタグを付けた policy が Agent VM のジョブと評価のセッションに読み込まれるか",
-    "state": "未確認",
+    "state": "確認中",
     "state_date": "2026-11-29",
     "kind": "仮の決定",
     "ask_to": "Kanban の運営者、および Kanban 上での受け入れ",
@@ -247,7 +247,7 @@
     "options": "(a) 3 点とも成り立つ: そのまま。(b) policy が配られない、または読まれない: 同じ本文を capability（rc-navigator）にし、rc-common から参照して各段階の capability に含める。コメントからのジョブに効くかは別に確かめる。(c) 評価のセッションだけ読まない: proceed の capability に、結果の文言の決まりを直接書く（仕様 001 の R7 はこの形を既に取っている）。",
     "questions": "tt prompt deploy --tags <タグ> は、そのタグを持つ policy を claude-code の .claude/rules/ に配りますか。レーンのジョブ（ボタンとコメントの両方）と Soft proceed の評価のセッションは、.claude/rules/ を読み込みますか。",
     "after_decision": "(b) の場合は、仕様 001 の R1 と実現方針「1. 共通の決まり」を capability の形に直し、検査の rule=navigator-policy を合わせる。",
-    "history": "2026-11-29 仕様 001 を作るときに登録した。policy の schema が tags と activation: always を持つこと、claude-code の target が policy を .claude/rules/ に出すことは、本リポジトリの prompts/manifest で確かめた。Agent VM 上の動作は確かめていない。",
+    "history": "2026-11-29 仕様 001 を作るときに登録した。policy の schema が tags と activation: always を持つこと、claude-code の target が policy を .claude/rules/ に出すことは、本リポジトリの prompts/manifest で確かめた。Agent VM 上の動作は確かめていない。\n2026-11-30 仕様 001 の実装時に、問い (1) を手元で確かめた。prompts を写した一時ディレクトリで tt prompt deploy --target claude-code --tags rc-intake を流すと、.claude/rules/rc-navigator.md が書き出された（frontmatter 無しの本文だけ）。あわせて .claude/skills/ に rc-common・rc-intake・rc-intake-proceed が出た。タグを指定しない tt prompt update（cursor・codex・antigravity）には rc-navigator は出なかった。問い (2) と (3)（Agent VM のジョブと評価のセッションが .claude/rules/ を読むか）は、Kanban 上の受け入れで確かめる。",
     "created_at": "2026-11-29",
     "updated_at": "2026-11-29",
     "uuid": "a7ec9ed4-63cd-4631-aebc-3bee7e9b887b"
