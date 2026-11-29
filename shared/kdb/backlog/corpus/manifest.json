@@ -1,15 +1,15 @@
 {
   "kdb": "backlog",
   "format_version": 1,
-  "content_hash": "e610b7fc7f9a68a99ba36a047c0f9e10af9fc9785ff3edb3d0c52f051f40eb4e",
-  "generated_at": "2026-11-29T15:30:54Z",
+  "content_hash": "bbf6fb75a58502c9982efdf19555384bf0b81d046e35228b794ad556e69c14f0",
+  "generated_at": "2026-11-29T15:37:34Z",
   "chunk_size": 100,
   "chunks": [
     {
       "path": "items/chunk-0000.json",
       "kind": "items",
       "count": 12,
-      "sha256": "20897fab21a27d712341679807badedf32585654903aab547d05c9e13dd1c9e8"
+      "sha256": "c1f0ac0cc32aa6794fe3ac4b91106c183936483d2b7a061651b1968cf824bb15"
     }
   ]
 }
