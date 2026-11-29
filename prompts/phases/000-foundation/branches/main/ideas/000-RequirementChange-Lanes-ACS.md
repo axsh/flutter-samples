@@ -150,7 +150,7 @@ kanban-demo の文書（`docs/acs-ownership-boundaries.md`、`docs/target-repo-c
 
   - `acsTags` に `baseline` を書かない。`baseline` は本リポジトリの開発用の手順で、レーンのジョブには要らないためである。
   - 最後のレーンの `nextLane` は `none` にする。まとめの後にカードをどうするかは、ヒトが決める。
-  - レーン数を 7 とすることは仮の決定である（`backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316`）。
+  - レーン数は 7 で始める。ユーザーが決めた（`backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316`）。レーンごとにヒトがボタンを押す回数が増えることは、障壁としない。
 
 - **R2 段階の内容**: 7 つの段階は、次のことを行う。
 
@@ -551,8 +551,6 @@ agreed:
 | :--- | :--- | :--- |
 | 本リポジトリのカードで、sparse checkout の cone がどの範囲になるか。`prompts/requirement-change/` が内側か | `prompts/` の下に置く。段階の capability が、ステージされたことを確かめる | `backlog:d682d911-713f-4d24-83db-472c839c2558` |
 | 参照元が PoC で用意されるか | 無い観点は「判定不能」と報告する | `backlog:17915259-ac4b-4f50-91a4-a374dee5b7f6` |
-| レーン数（7 か 6 か） | 7 とする | `backlog:dd994b8f-78b6-4282-82a2-76bf8d3a2316` |
-
 次の 3 つは、kanban-demo の文書で決着した。
 
 - `acsTags` の書き方（`backlog:07d507dc-651b-41f8-a781-99abde97d2cf`）。
