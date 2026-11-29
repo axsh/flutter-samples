@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for check_requirement_change_lanes.sh (spec 000 scenario 2).
+# Self-test for check_requirement_change_lanes.sh (spec 000 and 001, scenario 2).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -68,6 +68,9 @@ seed_tree() {
   cp "${REPO_ROOT}/.kotoshiro/kanban/lane_templates.yaml" "${dest}/.kotoshiro/kanban/lane_templates.yaml"
   cp "${REPO_ROOT}"/prompts/manifest/code_content/capabilities/rc-*.md \
     "${dest}/prompts/manifest/code_content/capabilities/"
+  mkdir -p "${dest}/prompts/manifest/code_content/policies"
+  cp "${REPO_ROOT}/prompts/manifest/code_content/policies/rc-navigator.md" \
+    "${dest}/prompts/manifest/code_content/policies/rc-navigator.md"
   cp "${PY}" "${dest}/scripts/process/lib/requirement_change_lanes_check.py"
 }
 
@@ -256,5 +259,160 @@ d = yaml.safe_load(p.read_text(encoding="utf-8"))
 d["templates"]["general-task"]["lanes"].pop()
 p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
 PY'
+
+# --- spec 001 ---
+
+expect_fail_rule nav-missing navigator-policy \
+  'rm -f prompts/manifest/code_content/policies/rc-navigator.md'
+
+expect_fail_rule nav-trigger navigator-policy \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = "mode: always"
+assert old in text
+text = text.replace(old, "mode: trigger", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule nav-baseline navigator-policy \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = "tags:" + NL + "  - rc-intake" + NL
+assert old in text
+text = text.replace(old, "tags:" + NL + "  - baseline" + NL + "  - rc-intake" + NL, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule nav-drop-heading navigator-policy \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = NL + "## 返信の形" + NL
+assert old in text
+text = text.replace(old, NL + "## 返信" + NL, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule term-drop term-table \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+lines = text.splitlines(keepends=True)
+kept = [x for x in lines if not x.startswith("| `kpi_name` |")]
+assert len(kept) == len(lines) - 1
+text = "".join(kept)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule hito-in-stage no-hito \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-kpi.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+text = text + NL + "ヒトに確認する" + NL
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule hito-in-lane no-hito \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+lane = d["templates"]["requirement-change"]["lanes"][0]
+lane["description"] = "ヒトの合意を記録する。"
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule lane-events no-lane-events \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+lane = d["templates"]["requirement-change"]["lanes"][0]
+lane["laneEvents"] = []
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule old-description template-lanes \
+  'python3 - <<'"'"'PY'"'"'
+import yaml
+from pathlib import Path
+p = Path(".kotoshiro/kanban/lane_templates.yaml")
+d = yaml.safe_load(p.read_text(encoding="utf-8"))
+lane = d["templates"]["requirement-change"]["lanes"][0]
+lane["description"] = "ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。"
+p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+PY'
+
+expect_fail_rule drop-ask-subheading part-sections \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-kpi.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = NL + "### 尋ねること" + NL
+assert old in text
+text = text.replace(old, NL + "### 質問" + NL, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule drop-result-wording proceed-sections \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-kpi-proceed.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = NL + "## 結果の書き方" + NL
+assert old in text
+text = text.replace(old, NL + "## 書き方" + NL, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule intake-agreement-never proceed-sections \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-intake-proceed.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = "- `always`"
+assert old in text
+text = text.replace(old, "- `never`", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule nav-lane-word lane-independent \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+text = text + NL + "次のレーンへ進める" + NL
+p.write_text(text, encoding="utf-8")
+PY'
+
+# The baseline section of `tt prompt tags` must not list rc-* entities.
+case_dir="${workdir}/baseline-in-tags-output"
+seed_tree "${case_dir}"
+BAD_TAGS="${workdir}/tags-baseline-rc.txt"
+awk '{ print } /^## tag: baseline$/ { print "  - policy rc-navigator (prompts/manifest/code_content/policies/rc-navigator.md)" }' \
+  "${TAGS_FIXTURE}" >"${BAD_TAGS}"
+grep -q 'policy rc-navigator' "${BAD_TAGS}" || fail "baseline-in-tags-output: fixture not prepared"
+run_py "${case_dir}" "${BAD_TAGS}"
+[[ "${rc}" -ne 0 ]] || fail "baseline-in-tags-output: expected non-zero, got 0: ${out}"
+grep -q "rule=part-tags" <<<"${out}" || fail "baseline-in-tags-output: expected rule=part-tags in: ${out}"
+pass "baseline-in-tags-output (rule=part-tags)"
 
 echo "ALL requirement-change lanes check self-tests passed"

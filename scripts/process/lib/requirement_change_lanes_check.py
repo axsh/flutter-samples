@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate requirement-change Kanban lanes and rc-* ACS capabilities (spec 000)."""
+"""Validate requirement-change Kanban lanes and rc-* ACS entities (spec 000, 001)."""
 from __future__ import annotations
 
 import argparse
@@ -36,13 +36,13 @@ LANE_TITLES = [
     "検討内容まとめ",
 ]
 LANE_DESCRIPTIONS = [
-    "ビジネス要件から目的・課題・対象画面・改修内容・KPI を構造化し、欠けを補う。",
-    "目的の指標と改修対象の画面を画面遷移・統計に照らし、対象を確定する。",
-    "KPI の現状値・目標・測定方法・期間を提案し、ヒトの合意を記録する。",
-    "確定した改修対象について性能観点（呼び出し・データ量・ピーク・共通部品）を見積もる。",
-    "ソースの修正案とプロトタイプ画面案を作り、i1・i2 を確かめ直す。",
-    "ヒトの追加指示を反映し、要件が変わる場合は構造化からのやり直しを提案する。",
-    "決定ログから検討内容・方針・次工程への申し送りをまとめる。",
+    "ボタンを押すと、Cardbot が改修の目的やお困りのことを順にお伺いし、要件を一緒に整理します。書きかけの状態でも始められます。",
+    "ボタンを押すと、変えたい画面が目的に合っているかを Cardbot が調べ、より効果のありそうな画面があればご提案します。",
+    "ボタンを押すと、成果を測る指標について、現在の数値・目標・測り方・測る期間の案を Cardbot がお出しします。",
+    "ボタンを押すと、この改修で画面の表示が遅くならないかを Cardbot が見積もり、心配な点があればお知らせします。",
+    "ボタンを押すと、ここまでに決めた内容で、Cardbot が変更の案と試作画面を作ります。数分かかります。",
+    "試作画面へのご要望をコメントでお知らせください。ボタンを押すと、Cardbot がご要望を反映します。",
+    "ボタンを押すと、ここまでに決めたことと、開発へ引き継ぐ内容を Cardbot がまとめます。",
 ]
 EXPECTED_MODEL = "claude-opus-5"
 GENERAL_TASK_TITLES = ["ドラフト", "調査", "実装中", "確認", "リリース", "完了"]
@@ -65,7 +65,7 @@ STAGE_VIEWPOINTS: dict[str, list[str]] = {
     "rc-summary": [],
 }
 AGREEMENT = {
-    "rc-intake": "never",
+    "rc-intake": "always",
     "rc-target-fit": "always",
     "rc-kpi": "always",
     "rc-perf": "on-concern",
@@ -73,15 +73,48 @@ AGREEMENT = {
     "rc-ui-review": "always",
     "rc-summary": "never",
 }
-STAGE_HEADINGS = ["前提", "すること", "観点", "ヒトへの報告", "決定ログに書くこと"]
+DIALOGUE_HEADING = "担当者とのやり取り"
+DIALOGUE_SUBHEADINGS = ["伝えること", "尋ねること", "次にお願いすること"]
+AGREEMENT_HEADING = "担当者の合意"
+STAGE_HEADINGS = ["前提", "すること", "観点", DIALOGUE_HEADING, "決定ログに書くこと"]
 PROCEED_HEADINGS = [
     "前提の段階",
     "観点",
     "必須の項目",
-    "ヒトの合意",
+    AGREEMENT_HEADING,
     "成果物",
     "判定の手順",
+    "結果の書き方",
 ]
+NAVIGATOR_ID = "rc-navigator"
+NAVIGATOR_REL = "prompts/manifest/code_content/policies/rc-navigator.md"
+NAVIGATOR_HEADINGS = [
+    "役割",
+    "相手",
+    "目的",
+    "ふるまい",
+    "言葉づかい",
+    "項目の呼び方",
+    "返信の形",
+    "コメントから始まったとき",
+]
+TERM_HEADING = "項目の呼び方"
+# Item id -> wording shown to the requirements owner (spec 001 R3-5).
+TERM_TABLE = [
+    ("purpose", "改修の目的（どうなったらうれしいか）"),
+    ("problem", "いまお困りのこと"),
+    ("business_requirements", "守りたい条件・ご要望"),
+    ("target_screens", "変えたい画面"),
+    ("change_summary", "変えたい内容"),
+    ("kpi_name", "成果を測る指標"),
+    ("confirmed_target_screens", "改修する画面（決定）"),
+    ("kpi_baseline", "現在の数値"),
+    ("kpi_target", "目標の数値"),
+    ("measurement_method", "測り方"),
+    ("measurement_period", "測る期間"),
+]
+# Word that must not appear in anything Cardbot reads or the board shows (spec 001 R10).
+FORBIDDEN_WORD = "ヒト"
 PERF_VP_TAGS = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
 TWELVE_VIEWPOINTS = [
     "a1",
@@ -100,6 +133,8 @@ TWELVE_VIEWPOINTS = [
 
 FRONTMATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?(.*)\Z", re.DOTALL)
 HEADING_RE = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
+SUBHEADING_RE = re.compile(r"^###\s+(.+?)\s*$", re.MULTILINE)
+TERM_ROW_RE = re.compile(r"^\|\s*`([a-z_]+)`\s*\|\s*(.+?)\s*\|\s*$", re.MULTILINE)
 BULLET_ID_RE = re.compile(r"^-\s+`([^`]+)`\s*$", re.MULTILINE)
 BULLET_PLAIN_RE = re.compile(r"^-\s+([A-Za-z0-9_-]+)\s*$", re.MULTILINE)
 LANE_WORD_RE = re.compile(r"(?<![A-Za-z])lane(?![A-Za-z])", re.IGNORECASE)
@@ -182,7 +217,7 @@ def parse_tags_output(text: str) -> dict[str, list[str]]:
             if bare:
                 tags.setdefault(bare.group(1), [])
             continue
-        em = re.match(r"^-\s+\w+\s+(\S+)", line)
+        em = re.match(r"^\s*-\s+\w+\s+(\S+)", line)
         if em:
             tags[current].append(em.group(1))
     return tags
@@ -208,6 +243,73 @@ def has_cycle(requires: dict[str, list[str]]) -> bool:
     return any(dfs(n) for n in requires)
 
 
+def check_navigator(root: Path, failures: list[str]) -> None:
+    """Rules navigator-policy, term-table and lane-independent for the shared policy."""
+    path = root / NAVIGATOR_REL
+    parsed = parse_capability(path) if path.is_file() else None
+    if parsed is None:
+        fail(failures, "navigator-policy", NAVIGATOR_REL, "missing")
+        return
+    meta, body = parsed
+    kind = meta.get("kind")
+    if kind != "policy":
+        fail(failures, "navigator-policy", NAVIGATOR_REL, f"kind want=policy got={kind}")
+    if str(meta.get("id")) != NAVIGATOR_ID:
+        fail(
+            failures,
+            "navigator-policy",
+            NAVIGATOR_REL,
+            f"id want={NAVIGATOR_ID} got={meta.get('id')}",
+        )
+    activation = meta.get("activation") or {}
+    mode = activation.get("mode") if isinstance(activation, dict) else None
+    if mode != "always":
+        fail(failures, "navigator-policy", NAVIGATOR_REL, f"activation want=always got={mode}")
+    tags = normalize_tags(meta.get("tags"))
+    if "baseline" in tags:
+        fail(failures, "navigator-policy", NAVIGATOR_REL, "baseline-tag-present")
+    if sorted(tags) != sorted(STAGE_ORDER):
+        fail(failures, "navigator-policy", NAVIGATOR_REL, f"tags want={STAGE_ORDER} got={tags}")
+    present = headings_present(body)
+    for h in NAVIGATOR_HEADINGS:
+        if h not in present:
+            fail(failures, "navigator-policy", NAVIGATOR_REL, f"missing-heading={h}")
+
+    term_sec = section_body(body, TERM_HEADING)
+    if term_sec is None:
+        fail(failures, "term-table", NAVIGATOR_REL, "missing-section")
+    else:
+        rows = {m.group(1): m.group(2).strip() for m in TERM_ROW_RE.finditer(term_sec)}
+        for item_id, wording in TERM_TABLE:
+            if item_id not in rows:
+                fail(failures, "term-table", NAVIGATOR_REL, f"missing-term={item_id}")
+            elif rows[item_id] != wording:
+                fail(
+                    failures,
+                    "term-table",
+                    NAVIGATOR_REL,
+                    f"term={item_id} want={wording!r} got={rows[item_id]!r}",
+                )
+
+    # The shared policy must not know specific lanes either (spec 000 R10).
+    if "レーン" in body or LANE_WORD_RE.search(body):
+        fail(failures, "lane-independent", NAVIGATOR_REL, "lane-word-in-body")
+
+
+def check_forbidden_word(root: Path, failures: list[str], tpl_rel: str, cap_rel: str) -> None:
+    """Rule no-hito: scan raw text (frontmatter included) of everything Cardbot reads."""
+    targets = [root / tpl_rel, root / NAVIGATOR_REL]
+    cap_dir = root / cap_rel
+    if cap_dir.is_dir():
+        targets.extend(sorted(cap_dir.glob("rc-*.md")))
+    for path in targets:
+        if not path.is_file():
+            continue
+        if FORBIDDEN_WORD in path.read_text(encoding="utf-8"):
+            rel = str(path.relative_to(root)).replace("\\", "/")
+            fail(failures, "no-hito", rel, "forbidden-word")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True)
@@ -225,6 +327,12 @@ def main() -> int:
     else:
         templates = yaml.safe_load(tpl_path.read_text(encoding="utf-8")) or {}
         templates = templates.get("templates") or {}
+
+    # laneEvents in YAML makes Kanban refuse CreateBoard (spec 001 R8-2).
+    for tid, tpl in templates.items():
+        for i, lane in enumerate((tpl or {}).get("lanes") or []):
+            if isinstance(lane, dict) and "laneEvents" in lane:
+                fail(failures, "no-lane-events", tpl_rel, f"template={tid} lane[{i}]")
 
     rc = templates.get("requirement-change") or {}
     lanes = rc.get("lanes") or []
@@ -312,6 +420,9 @@ def main() -> int:
 
     cap_rel = "prompts/manifest/code_content/capabilities"
     caps = load_rc_capabilities(root / cap_rel)
+
+    check_navigator(root, failures)
+    check_forbidden_word(root, failures, tpl_rel, cap_rel)
 
     # lane-stage / lane-proceed / stage-order
     seen_stages: list[str] = []
@@ -487,6 +598,12 @@ def main() -> int:
             for h in STAGE_HEADINGS:
                 if h not in present:
                     fail(failures, "part-sections", rel, f"missing-heading={h}")
+            dialogue = section_body(body, DIALOGUE_HEADING)
+            if dialogue is not None:
+                subs = {m.group(1).strip() for m in SUBHEADING_RE.finditer(dialogue)}
+                for h in DIALOGUE_SUBHEADINGS:
+                    if h not in subs:
+                        fail(failures, "part-sections", rel, f"missing-subheading={h}")
 
         proceed_id = f"{stage}-proceed"
         prel = f"{cap_rel}/{proceed_id}.md"
@@ -498,7 +615,7 @@ def main() -> int:
             if h not in present:
                 fail(failures, "proceed-sections", prel, f"missing-heading={h}")
 
-        agree_sec = section_body(body, "ヒトの合意")
+        agree_sec = section_body(body, AGREEMENT_HEADING)
         if agree_sec is not None:
             ids = bullet_ids(agree_sec)
             # also allow a single bare backtick line
