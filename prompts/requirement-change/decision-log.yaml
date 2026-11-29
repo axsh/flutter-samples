@@ -1,0 +1,57 @@
+version: 1
+card_id: "a41ad0f0-865f-462a-8049-2d5b47cc9a60"
+requirement:
+  purpose: ""
+  problem: ""
+  business_requirements: []
+  target_screens: []
+  change_summary: ""
+  kpi_name: ""
+stages:
+  rc-intake:
+    status: needs-human
+    viewpoints:
+      requirement-what:
+        result: undeterminable
+        note: >-
+          どの画面にどんな改修かを示す記述が参照元に無い。対象画面も改修内容も特定できない。
+        evidence:
+          - "tmp/cardbot/card-description.md: frontmatter のみで本文が空"
+      requirement-why:
+        result: undeterminable
+        note: >-
+          なぜ必要かを示す記述が参照元に無い。目的・解決したい課題を特定できない。
+        evidence:
+          - "tmp/cardbot/card-description.md: frontmatter のみで本文が空"
+      u1:
+        result: undeterminable
+        note: >-
+          目的が未記載のため、対応する KPI が 1 つに定まるかを判定できない。
+          現状値の取得はこの段階では行わない。
+        evidence:
+          - "tmp/cardbot/card-description.md: frontmatter のみで本文が空"
+    proposals:
+      - id: p1
+        text: >-
+          カード Description にビジネス要件の本文を記載する。最低限、目的・解決したい課題・
+          対象の画面・改修の内容・KPI の名前の 5 点を含める。
+      - id: p2
+        text: >-
+          記載の雛形として check-report と card-description.md の見出しを用意した。
+          ここを埋めれば次のジョブで構造化できる。
+    agreement: { decision: "", note: "", at: "" }
+    artifacts:
+      check-report: prompts/requirement-change/rc-intake-check-report.md
+    runs:
+      - at: "2026-11-29T13:27:23Z"
+        trigger: first
+        result: needs-human
+        note: >-
+          参照元のビジネス要件が空のため、必須 6 項目をいずれも抽出できなかった。
+          推測で埋めることはしていない。観点は 3 つとも undeterminable。
+agreed:
+  confirmed_target_screens: []
+  kpi_baseline: ""
+  kpi_target: ""
+  measurement_method: ""
+  measurement_period: ""
