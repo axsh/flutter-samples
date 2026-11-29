@@ -18,7 +18,7 @@ void main() {
 
 final demos = [
   Demo(
-    name: 'Sign in with HTTP',
+    name: 'サインイン（通信あり）',
     route: 'signin_http',
     builder: (context) => SignInHttpDemo(
       // This sample uses a mock HTTP client.
@@ -26,17 +26,17 @@ final demos = [
     ),
   ),
   Demo(
-    name: 'Autofill',
+    name: '自動入力',
     route: 'autofill',
     builder: (context) => const AutofillDemo(),
   ),
   Demo(
-    name: 'Form widgets',
+    name: '入力部品',
     route: 'form_widgets',
     builder: (context) => const FormWidgetsDemo(),
   ),
   Demo(
-    name: 'Validation',
+    name: '入力チェック',
     route: 'validation',
     builder: (context) => const FormValidationDemo(),
   ),
@@ -64,7 +64,7 @@ class FormApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Form Samples',
+      title: '入力フォームの見本',
       theme: ThemeData(colorSchemeSeed: Colors.teal),
       routerConfig: router,
     );
@@ -77,7 +77,7 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Form Samples')),
+      appBar: AppBar(title: const Text('入力フォームの見本')),
       body: ListView(children: [...demos.map((d) => DemoTile(demo: d))]),
     );
   }
