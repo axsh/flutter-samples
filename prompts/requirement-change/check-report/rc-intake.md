@@ -22,13 +22,18 @@
 `.kotoshiro/kanban/agent-vm/image.yaml` の `integrations.android_viewer.flutter_app_dir` が `form_app` を指すため、
 `form_app/lib/main.dart` の `demos` 定義および各画面の `AppBar` タイトルから、画面の一覧を読み取った。
 
-| 画面に出ている名前 | ソース | 主な入力項目・内容 |
-| :--- | :--- | :--- |
-| Form Samples | `lib/main.dart` (`HomePage`) | 一覧画面。下記 4 画面への入口。 |
-| Sign in Form | `lib/src/sign_in_http.dart` | Email、Password。送信して結果ダイアログを表示。 |
-| Autofill | `lib/src/autofill.dart` | First Name ほか、自動入力候補に対応した入力欄。 |
-| Form widgets | `lib/src/form_widgets.dart` | 自由記述、日付、スライダー、チェックボックス、スイッチ。 |
-| 📖 Story Generator | `lib/src/validation.dart` | 形容詞、名詞、同意チェック。Submit 時に入力検証。 |
+| 一覧での名前 | 開いた後の名前 | ソース | 主な入力項目・内容 |
+| :--- | :--- | :--- | :--- |
+| （一覧そのもの） | Form Samples | `lib/main.dart` (`HomePage`) | 一覧画面。下記 4 画面への入口。 |
+| Sign in with HTTP | Sign in Form | `lib/src/sign_in_http.dart` | Email、Password。送信して結果ダイアログを表示。 |
+| Autofill | Autofill | `lib/src/autofill.dart` | First Name ほか、自動入力候補に対応した入力欄。 |
+| Form widgets | Form widgets | `lib/src/form_widgets.dart` | Description（自由記述）、Date、Estimated value（スライダー）、チェックボックス、スイッチ。 |
+| Validation | 📖 Story Generator | `lib/src/validation.dart` | Enter an adjective、Enter a noun、同意チェック。Submit 時に入力検証。 |
+
+注意: 一覧 (`demos` の `name`) と、各画面の `AppBar` タイトルが 2 画面で食い違う
+（Sign in with HTTP → Sign in Form、Validation → 📖 Story Generator）。担当者が画面を指す際に
+混乱しうるため、担当者への提示では両方の名前を併記した。この食い違い自体は改修対象ではなく、
+担当者が「どの画面か」を取り違えないための配慮である。
 
 この一覧は、担当者へ「変えたい画面」の候補として提示した。担当者が選んだ画面のみを
 `requirement.target_screens` に記録する。
