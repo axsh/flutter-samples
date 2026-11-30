@@ -135,6 +135,9 @@ NAVIGATOR_HEADINGS = [
     "コメントから始まったとき",
 ]
 STAGE_TABLE_HEADING = "工程とボタン"
+ADVANCE_GATE_HEADING = "工程を進める案内"
+COMMIT_HEADING = "コミット"
+COMMON_REL = "prompts/manifest/code_content/capabilities/rc-common.md"
 TERM_HEADING = "項目の呼び方"
 # Item id -> wording shown to the requirements owner (spec 001 R3-5).
 TERM_TABLE = [
@@ -343,6 +346,18 @@ def check_navigator(root: Path, failures: list[str]) -> None:
         if h not in present:
             fail(failures, "navigator-policy", NAVIGATOR_REL, f"missing-heading={h}")
 
+    motion = section_body(body, "カードの動き方")
+    if motion is not None:
+        if "工程を進める案内" not in motion and not (
+            "満た" in motion and "次の工程" in motion
+        ):
+            fail(
+                failures,
+                "navigator-policy",
+                NAVIGATOR_REL,
+                "missing-advance-gate-in-card-motion",
+            )
+
     term_sec = section_body(body, TERM_HEADING)
     if term_sec is None:
         fail(failures, "term-table", NAVIGATOR_REL, "missing-section")
@@ -511,6 +526,35 @@ def check_stage_table(root: Path, failures: list[str]) -> None:
             )
 
 
+def check_advance_and_commit(root: Path, failures: list[str]) -> None:
+    """Rules advance-gate and commit-verify on rc-common (spec 003)."""
+    rel = COMMON_REL
+    path = root / rel
+    parsed = parse_capability(path) if path.is_file() else None
+    if parsed is None:
+        fail(failures, "advance-gate", rel, "missing")
+        fail(failures, "commit-verify", rel, "missing")
+        return
+    _meta, body = parsed
+    present = headings_present(body)
+    if ADVANCE_GATE_HEADING not in present:
+        fail(failures, "advance-gate", rel, f"missing-heading={ADVANCE_GATE_HEADING}")
+    else:
+        sec = section_body(body, ADVANCE_GATE_HEADING) or ""
+        if "満たしたときだけ" not in sec and "同じチェック" not in sec:
+            fail(failures, "advance-gate", rel, "missing-gate-condition")
+        if "出さない" not in sec and "案内しない" not in sec:
+            fail(failures, "advance-gate", rel, "missing-no-advance-when-incomplete")
+    if COMMIT_HEADING not in present:
+        fail(failures, "commit-verify", rel, f"missing-heading={COMMIT_HEADING}")
+    else:
+        sec = section_body(body, COMMIT_HEADING) or ""
+        if "push" not in sec.lower() and "終了コード" not in sec:
+            fail(failures, "commit-verify", rel, "missing-push-verify")
+        if "出さない" not in sec:
+            fail(failures, "commit-verify", rel, "missing-no-advance-on-push-fail")
+
+
 def check_forbidden_word(root: Path, failures: list[str], tpl_rel: str, cap_rel: str) -> None:
     """Rule no-hito: scan raw text (frontmatter included) of everything Cardbot reads."""
     targets = [root / tpl_rel, root / NAVIGATOR_REL]
@@ -638,6 +682,7 @@ def main() -> int:
     caps = load_rc_capabilities(root / cap_rel)
 
     check_navigator(root, failures)
+    check_advance_and_commit(root, failures)
     check_forbidden_word(root, failures, tpl_rel, cap_rel)
     check_lane_events(failures, tpl_rel, lanes)
     check_button_text(root, failures, tpl_rel, cap_rel, caps, lanes)
@@ -826,22 +871,30 @@ def main() -> int:
                 for h in DIALOGUE_SUBHEADINGS:
                     if h not in subs:
                         fail(failures, "part-sections", rel, f"missing-subheading={h}")
+                hay = dialogue
+                sub_matches = list(SUBHEADING_RE.finditer(dialogue))
+                for si, sm in enumerate(sub_matches):
+                    if sm.group(1).strip() == "次にお願いすること":
+                        start = sm.end()
+                        end = (
+                            sub_matches[si + 1].start()
+                            if si + 1 < len(sub_matches)
+                            else len(dialogue)
+                        )
+                        hay = dialogue[start:end]
+                        break
+                # Spec 003 R6: gate branching in 次にお願いすること.
+                if "工程を進める案内" not in hay and "満たしたとき" not in hay:
+                    fail(
+                        failures,
+                        "part-sections",
+                        rel,
+                        "missing-advance-gate-branch",
+                    )
                 # Spec 002 R4: stages 0..5 must name the next stage button.
                 if stage != "rc-summary":
                     idx = STAGE_ORDER.index(stage)
                     next_label = BUTTON_LABELS[idx + 1]
-                    hay = dialogue
-                    sub_matches = list(SUBHEADING_RE.finditer(dialogue))
-                    for si, sm in enumerate(sub_matches):
-                        if sm.group(1).strip() == "次にお願いすること":
-                            start = sm.end()
-                            end = (
-                                sub_matches[si + 1].start()
-                                if si + 1 < len(sub_matches)
-                                else len(dialogue)
-                            )
-                            hay = dialogue[start:end]
-                            break
                     if next_label not in hay:
                         fail(
                             failures,
@@ -859,6 +912,13 @@ def main() -> int:
         for h in PROCEED_HEADINGS:
             if h not in present:
                 fail(failures, "proceed-sections", prel, f"missing-heading={h}")
+
+        judge = section_body(body, "判定の手順")
+        if judge is not None:
+            if "undeterminable" not in judge and "判定不能" not in judge:
+                fail(failures, "proceed-sections", prel, "missing-undeterminable-note")
+            if "ファイル" not in judge and "存在" not in judge:
+                fail(failures, "proceed-sections", prel, "missing-artifact-file-exists")
 
         agree_sec = section_body(body, AGREEMENT_HEADING)
         if agree_sec is not None:

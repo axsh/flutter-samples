@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for check_requirement_change_lanes.sh (spec 000, 001, and 002).
+# Self-test for check_requirement_change_lanes.sh (spec 000, 001, 002, and 003).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -563,6 +563,75 @@ text = p.read_text(encoding="utf-8")
 old = "変える画面が目的に合うか確かめる"
 assert old in text
 text = text.replace(old, "次の工程の作業", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+# --- spec 003 ---
+
+expect_fail_rule drop-advance-gate advance-gate \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-common.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = NL + "## 工程を進める案内" + NL
+assert old in text
+text = text.replace(old, NL + "## 案内" + NL, 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule drop-commit-verify commit-verify \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-common.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+old = "**`git push` が成功したこと（終了コード 0）を確かめる。** 成功するまで、「検討の記録を更新しました」に相当する文を返信に書かない。" + NL
+assert old in text
+text = text.replace(old, "", 1)
+old2 = "このとき、「工程を進める案内」の完了・次工程の案内は出さない。" + NL
+assert old2 in text
+text = text.replace(old2, "", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule nav-drop-gate navigator-policy \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/policies/rc-navigator.md")
+text = p.read_text(encoding="utf-8")
+old = "共通の決まり「工程を進める案内」の条件を満たしたときだけ出す。満たさないのに、完了や次の工程への操作を案内しない。"
+assert old in text
+text = text.replace(old, "次の操作を待つ。", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule proceed-drop-undet proceed-sections \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-intake-proceed.md")
+text = p.read_text(encoding="utf-8")
+NL = chr(10)
+for s in [
+    "2a. 観点について「結果がある」とは、決定ログにその観点のエントリがあり、`result` が `ok`・`concern`・`undeterminable` のいずれかであること。`undeterminable`（判定不能）と `concern`（懸念あり）は欠けに数えず、注記にする。" + NL,
+    "5a. 成果物について「ある」とは、決定ログの `artifacts` にパスがあり、そのパスのファイルが作業ツリーに存在すること。パスだけの記載は足りない。" + NL,
+]:
+    assert s in text
+    text = text.replace(s, "", 1)
+text = text.replace("「判定不能」（`undeterminable`）や「懸念あり」（`concern`）", "「判定不能」や「懸念あり」", 1)
+# Also remove remaining undeterminable in 判定の手順 if any left that would still pass
+text = text.replace("`undeterminable`", "`unknown`", 1)
+p.write_text(text, encoding="utf-8")
+PY'
+
+expect_fail_rule ask-drop-gate part-sections \
+  'python3 - <<'"'"'PY'"'"'
+from pathlib import Path
+p = Path("prompts/manifest/code_content/capabilities/rc-intake.md")
+text = p.read_text(encoding="utf-8")
+text = text.replace("共通の決まり「工程を進める案内」の条件を満たさないとき", "聞き取りの途中", 1)
+text = text.replace("了承をいただき、かつ「工程を進める案内」の条件を満たしたとき", "了承をいただいた後", 1)
+assert "工程を進める案内" not in text.split("### 次にお願いすること", 1)[1].split("## 決定ログ", 1)[0]
 p.write_text(text, encoding="utf-8")
 PY'
 
