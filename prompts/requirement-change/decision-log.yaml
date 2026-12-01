@@ -1,0 +1,44 @@
+version: 1
+card_id: "d2429548-a754-4606-8f98-7b5d15adca18"
+requirement:
+  purpose: ""
+  problem: ""
+  business_requirements: []
+  target_screens: []
+  change_summary: ""
+  kpi_name: ""
+stages:
+  rc-intake:
+    status: needs-human
+    viewpoints:
+      requirement-what:
+        result: undeterminable
+        evidence: >-
+          カード本文が未設定で、担当者からのコメントはあいさつのみ。
+          変えたい画面と変えたい内容がまだ伺えていないため、判断できない。
+      requirement-why:
+        result: undeterminable
+        evidence: >-
+          改修の目的といまお困りのことが、まだ伺えていないため判断できない。
+      u1:
+        result: undeterminable
+        evidence: >-
+          改修の目的が未確定のため、対応する成果を測る指標を1つに絞れない。
+          現状値の取得はこの段階では行わない。
+    proposals: []
+    agreement: { decision: "", note: "", at: "" }
+    runs:
+      - at: "2026-12-01T00:46:05Z"
+        trigger: first
+        note: >-
+          初回の聞き取り。カードはタイトル「test004」のみ、担当者のコメントは
+          あいさつのみ。改修の目的・いまお困りのこと・変えたい画面の3点を質問した。
+          変えたい画面の候補は、対象アプリ（form_app）の画面一覧から作成した。
+        artifacts:
+          - prompts/requirement-change/artifacts/rc-intake-check-report.md
+agreed:
+  confirmed_target_screens: []
+  kpi_baseline: ""
+  kpi_target: ""
+  measurement_method: ""
+  measurement_period: ""
