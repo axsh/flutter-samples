@@ -11,6 +11,23 @@ templates:
       - title: 確認
       - title: リリース
       - title: 完了
+  general-task-management:
+    title: General Task Management
+    description: Six-lane general task management workflow. Each lane runs its jobs with the baseline ACS.
+    lanes:
+      - title: ドラフト
+        allowCardCreate: true
+        acsTags: [baseline]
+      - title: 調査
+        acsTags: [baseline]
+      - title: 実装中
+        acsTags: [baseline]
+      - title: 確認
+        acsTags: [baseline]
+      - title: リリース
+        acsTags: [baseline]
+      - title: 完了
+        acsTags: [baseline]
   # requirement-change: 作成済みのボードは、この YAML を変えても書き換わらない。
   # 作成済みのボードを直すときは、レーン設定の Register Skills で、下の laneEvents と同じ
   # buttonLabel・description・visibility・skills を入れる。
