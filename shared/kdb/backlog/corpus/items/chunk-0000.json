@@ -120,7 +120,7 @@
     "local_id": "002",
     "slug": "",
     "title": "本リポジトリのカードで、決定ログの置き場所が sparse checkout の cone の内側か",
-    "state": "決着",
+    "state": "確認中",
     "state_date": "2026-12-01",
     "kind": "確認事項",
     "ask_to": "リポジトリ管理者（ユーザー）、Kanban の担当者",
@@ -132,9 +132,9 @@
     "options": "(1) prompts の下が cone の内側。今のままでよい。(2) 内側でない。cone の内側のパスへ移すか、cone の設定に足す。",
     "questions": "flutter-samples を対象にしたカードの作業ツリーで、sparse checkout の cone はどの範囲になりますか。どこで決まりますか（ボードの設定、リポジトリのファイルなど）。prompts/requirement-change/ は内側ですか。",
     "after_decision": "仕様 000 の決定ログのパスを直す。",
-    "history": "2026-11-29 要件変更レーンの仕様（000）を作るときに登録した。\n2026-11-29 kanban-demo の docs/card-runtime-flow.md で、カードはカード用のブランチの作業ツリーで動き、ジョブは編集をコミットして push すると確かめた。未追跡のファイルがコミットに含まれるか、ジョブがカードの id を知る方法は、読んだ文書に無く未確認のまま残す。\n2026-11-29 kanban-demo の調査 026 と docs/target-repo-card-jobs-and-handoff.md で回答を得た。ジョブの成功では自動でコミットされず、エージェントが add・commit・push することが期待される。作業ツリーはカードごとで、レーンを動かしても残る。カードの id は tmp/cardbot/card-description.md の frontmatter から読める。残る点を cone の範囲に絞った。\n2026-12-01 カード b87eddc8 で、完了宣言後も origin の決定ログが初回のままである観察と関連。仕様 003 の backlog（コミットがリモートに残らない）と併せて見る。",
+    "history": "2026-11-29 要件変更レーンの仕様（000）を作るときに登録した。\n2026-11-29 kanban-demo の docs/card-runtime-flow.md で、カードはカード用のブランチの作業ツリーで動き、ジョブは編集をコミットして push すると確かめた。未追跡のファイルがコミットに含まれるか、ジョブがカードの id を知る方法は、読んだ文書に無く未確認のまま残す。\n2026-11-29 kanban-demo の調査 026 と docs/target-repo-card-jobs-and-handoff.md で回答を得た。ジョブの成功では自動でコミットされず、エージェントが add・commit・push することが期待される。作業ツリーはカードごとで、レーンを動かしても残る。カードの id は tmp/cardbot/card-description.md の frontmatter から読める。残る点を cone の範囲に絞った。\n2026-12-01 カード b87eddc8 で、完了宣言後も origin の決定ログが初回のままである観察と関連。仕様 003 の backlog（コミットがリモートに残らない）と併せて見る。\n2026-12-02 上の回答（axsh/kanban-demo#2）で、cone 外の決定ログは push されないと分かった。「今のままでよい」の判断は、cone の範囲が不明のまま出したものなので、確認中に戻す。prompts/requirement-change/ が cone の内側かを、カードの VM で git sparse-checkout list を流して確かめる。",
     "created_at": "2026-11-29",
-    "updated_at": "2026-12-01",
+    "updated_at": "2026-12-02",
     "uuid": "d682d911-713f-4d24-83db-472c839c2558"
   },
   {
@@ -339,7 +339,7 @@
     "options": "(a) エージェントの push 失敗（権限、ネットワーク、未追跡のみで auto-commit 不発）。(b) Soft proceed 評価が別ワークツリーを見る。(c) sparse checkout で決定ログがコミット対象外。",
     "questions": "カードブランチへ git push した決定ログが origin に残らない主な原因は何ですか。Agent VM の評価セッションは、段階ジョブと同じ作業ツリーの先端を読みますか。",
     "after_decision": "原因に応じて、rc-common のコミット手順を足すか、Kanban 側の修正を依頼する。",
-    "history": "2026-12-01 調査（card b87eddc8）と仕様 003 作成時に登録。\n2026-12-02 ユーザーの判断で、Kanban 側へ issue を立てて原因を質問することにした。Kanban のリポジトリの場所は、GitHub（ユーザーのアカウント）と Cursor Origin では見つからなかった（axsh 組織は条件付きアクセスでブロックされた）。issue の送り先が決まるまで、確認中のままにする。\n2026-12-02 送り先を axsh/kanban-demo と指定された。GitHub の MCP で issue の作成を試したが、404（Not Found）で失敗した。リポジトリの参照も 404 だった。この口座からは見えていない（権限、または組織の条件付きアクセスの可能性）。issue は未作成のまま。",
+    "history": "2026-12-01 調査（card b87eddc8）と仕様 003 作成時に登録。\n2026-12-02 ユーザーの判断で、Kanban 側へ issue を立てて原因を質問することにした。Kanban のリポジトリの場所は、GitHub（ユーザーのアカウント）と Cursor Origin では見つからなかった（axsh 組織は条件付きアクセスでブロックされた）。issue の送り先が決まるまで、確認中のままにする。\n2026-12-02 送り先を axsh/kanban-demo と指定された。GitHub の MCP で issue の作成を試したが、404（Not Found）で失敗した。リポジトリの参照も 404 だった。この口座からは見えていない（権限、または組織の条件付きアクセスの可能性）。issue は未作成のまま。\n2026-12-02 axsh/kanban-demo#2（https://github.com/axsh/kanban-demo/issues/2#issuecomment-7330177298）で回答を得た。原因の候補は次のとおり。(A 最有力) commit は済んだが push されていない。commitAndPush は未コミットの変更が無いと push せずに戻る。(B) 終了前 flush で card ブランチの push が失敗しても警告のみで、cone 内の未 push の変更は退避されない。(D) 低い。Soft proceed の評価は同じ VM のディスク上の状態を読み、fetch しない。評価 LLM が decision-log.yaml を開くかはスキル本文で決まる。cone 外の決定ログは staging されず push されない。決定ログは cone の内側に置く必要がある。未確認の点: prompts/requirement-change/ が cone の内側か（002 の判断の根拠）。",
     "created_at": "2026-11-30",
     "updated_at": "2026-12-02",
     "uuid": "2c9460e5-04ea-403d-bdc6-08bf11d0bd34"
