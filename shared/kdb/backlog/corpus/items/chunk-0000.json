@@ -396,13 +396,13 @@
     "local_id": "014",
     "slug": "",
     "title": "tt prompt の capability 参照がパス 1 行に展開される件を、読む指示として扱えるか",
-    "state": "未確認",
-    "state_date": "2026-12-01",
+    "state": "決着",
+    "state_date": "2026-12-02",
     "kind": "確認事項",
     "ask_to": "Tokotachi tt の保守者、および Kanban 上での受け入れ",
     "due": "仕様 004 の受け入れ（Kanban 上の確認）まで",
     "origin": "prompts/phases/000-foundation/branches/main/ideas/004-FlexibleOrder-StandaloneManifest.md",
-    "decision": "",
+    "decision": "決着（ユーザーの判断で案 a）。パス行の参照でも読まれるとみなし、仕様 004 の書き方（読む指示の文の中に参照を埋め込む）で進める。ただし、Claude Code のジョブのセッションがパス行の先を開くかは未確認。Kanban 上の受け入れで、共通の決まりが効いているかを見て、効いていなければ再登録する。",
     "problem": "rc の capability は、本文の {{capability:rc-common}} と frontmatter の uses_capabilities で共通の決まりを参照している。tt prompt deploy --target claude-code で配ると、参照は .claude/skills/rc-common/SKILL.md というパス 1 行に展開されるだけで、読む指示も説明も付かない。Agent VM のジョブのセッションが、そのパスを開いて共通の決まり（決定ログの形、工程を進める案内、push の確認）を読むかは確かめていない。読まれない場合、段階のジョブは共通の決まり無しで動く。",
     "current_handling": "仕様 004 では、tt の挙動に頼らずに済むよう、参照を『先に読むもの』の節で読む指示の文にし、観点の定義と状態の値の意味を各 capability に直接書く。パス行の展開そのものは変えられないので、そのまま使う。",
     "options": "(a) パス行でも読まれる: 仕様 004 の書き方のまま。(b) 読まれない: 共通の決まりのうち段階の動作に必須の部分を、各段階の capability に直接書く（重複が増える）。(c) tt が本文を取り込む形の展開（include）に対応する: それを使い、重複を避ける。",
@@ -410,7 +410,7 @@
     "after_decision": "(b) か (c) なら、仕様 004 の RB1 の書き方と検査 bare-reference を直す。",
     "history": "2026-12-02 仕様 004 を作るときに登録した。claude-code と、codex、cursor の各 target で rc-ui-review を配り、参照の展開形を手元で確かめた。claude-code では rc-common と rc-perf-viewpoints がパス 1 行ずつに展開された。Agent VM 上の動作は確かめていない。",
     "created_at": "2026-12-01",
-    "updated_at": "2026-12-01",
+    "updated_at": "2026-12-02",
     "uuid": "b0dc5665-c871-4a69-893b-ac53774ca218"
   }
 ]
