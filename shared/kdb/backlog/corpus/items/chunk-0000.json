@@ -350,7 +350,7 @@
     "local_id": "012",
     "slug": "",
     "title": "Soft proceed 評価が undeterminable の観点を欠けとして返すことがあるか",
-    "state": "未確認",
+    "state": "確認中",
     "state_date": "2026-11-30",
     "kind": "仮の決定",
     "ask_to": "受け入れ（Kanban 上）",
@@ -362,9 +362,9 @@
     "options": "(a) 評価が ACS どおりで、観点キー欠落や check-report 欠落が真の原因。(b) 評価が undeterminable を欠け扱いしている。(c) 評価ワークツリーに成果物が無い。",
     "questions": "受け入れで、観点に undeterminable を残したまま必須項目と合意と check-report を揃えたとき、Soft proceed は complete（注記付き）になりますか。",
     "after_decision": "(b) なら Kanban 運営へ評価の修正を依頼する。(a)(c) なら段階 ACS の更新漏れ対策で足りる。",
-    "history": "2026-12-01 調査と仕様 003 作成時に登録。仮に (a)(c) 寄りの対策を ACS に入れる。",
+    "history": "2026-12-01 調査と仕様 003 作成時に登録。仮に (a)(c) 寄りの対策を ACS に入れる。\n2026-12-02 ユーザーの判断で、Kanban 上の受け入れで確かめることにした。試験の内容: 観点に undeterminable を残したまま、必須項目と合意と check-report をそろえたとき、Soft proceed が complete（注記付き）を返すか。axsh/kanban-demo#2 の回答により、評価は同じ VM のディスク上の状態を読み、fetch はしないことが分かっている。(a)(b)(c) のどれかは、この試験の結果で決める。",
     "created_at": "2026-11-30",
-    "updated_at": "2026-11-30",
+    "updated_at": "2026-12-02",
     "uuid": "5a487013-574c-412b-af35-1d2afb30b41a"
   },
   {
