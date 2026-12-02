@@ -12,16 +12,27 @@ tags:
 ---
 # 進めてよい条件: KPIと測定の確定
 
+## 決定ログの見方
+
+- 場所: `prompts/requirement-change/decision-log.yaml`（作業ツリーにあるもの。カードのブランチの先頭を読む）。
+- 読む項目:
+  - `stages.<段階の id>.status`: この段階の状態（`needs-human`、`done`、`stale`）。
+  - `stages.<段階の id>.viewpoints.<観点の id>.result`: 観点の結果（`ok`、`concern`、`undeterminable`）。
+  - `stages.<段階の id>.agreement`: 担当者の合意（`decision` と `at`）。
+  - `stages.<段階の id>.artifacts`: 成果物のパス。
+  - `requirement`: 要件の項目。`agreed` に、決まった画面、KPI の数値、測り方、測る期間がある。
+- 段階の id は、この capability の `tags` に書いてある段階である。
+
 ## 前提の段階
 
 - `rc-target-fit`
 
 ## 観点
 
-- `u2`
-- `u3`
-- `u4`
-- `a4`
+- `u2` 現状値の把握: 改修前の KPI の値を示せるか。
+- `u3` 目標状態の妥当性: 目標値が達成可能な水準か。
+- `u4` 測定方法と期間: どのデータでいつからいつまで測るかが決まり、取得できる状態か。
+- `a4` 効果の測定可能性: 基準値と測定方法があり、目的への効果を後から検証できるか（`u2` と `u4` と同確認のため、この段階で 1 回だけ行う）。
 
 ## 必須の項目
 

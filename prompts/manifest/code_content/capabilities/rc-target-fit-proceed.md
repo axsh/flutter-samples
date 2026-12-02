@@ -12,15 +12,26 @@ tags:
 ---
 # 進めてよい条件: 目的と改修対象の照合
 
+## 決定ログの見方
+
+- 場所: `prompts/requirement-change/decision-log.yaml`（作業ツリーにあるもの。カードのブランチの先頭を読む）。
+- 読む項目:
+  - `stages.<段階の id>.status`: この段階の状態（`needs-human`、`done`、`stale`）。
+  - `stages.<段階の id>.viewpoints.<観点の id>.result`: 観点の結果（`ok`、`concern`、`undeterminable`）。
+  - `stages.<段階の id>.agreement`: 担当者の合意（`decision` と `at`）。
+  - `stages.<段階の id>.artifacts`: 成果物のパス。
+  - `requirement`: 要件の項目。`agreed` に、決まった画面、KPI の数値、測り方、測る期間がある。
+- 段階の id は、この capability の `tags` に書いてある段階である。
+
 ## 前提の段階
 
 - `rc-intake`
 
 ## 観点
 
-- `a1`
-- `a2`
-- `a3`
+- `a1` 目的と対象画面の整合: 目的の指標を、改修する画面・要素で実際に動かせるか。
+- `a2` 改修画面の流入量: 改修画面に入るユーザ数が少なく、効果が出にくくないか。
+- `a3` 離脱ポイントの位置: 離脱が最も多い画面より深い階層だけを直そうとしているなら、手前の離脱が多い画面の改修を提案する。
 
 ## 必須の項目
 

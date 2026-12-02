@@ -12,16 +12,27 @@ tags:
 ---
 # 進めてよい条件: 性能リスクの見積もり
 
+## 決定ログの見方
+
+- 場所: `prompts/requirement-change/decision-log.yaml`（作業ツリーにあるもの。カードのブランチの先頭を読む）。
+- 読む項目:
+  - `stages.<段階の id>.status`: この段階の状態（`needs-human`、`done`、`stale`）。
+  - `stages.<段階の id>.viewpoints.<観点の id>.result`: 観点の結果（`ok`、`concern`、`undeterminable`）。
+  - `stages.<段階の id>.agreement`: 担当者の合意（`decision` と `at`）。
+  - `stages.<段階の id>.artifacts`: 成果物のパス。
+  - `requirement`: 要件の項目。`agreed` に、決まった画面、KPI の数値、測り方、測る期間がある。
+- 段階の id は、この capability の `tags` に書いてある段階である。
+
 ## 前提の段階
 
 - `rc-target-fit`
 
 ## 観点
 
-- `i1`
-- `i2`
-- `i3`
-- `i4`
+- `i1` 呼び出し回数の増加: 改修で API 呼び出し数や取得データ量が増え、表示が遅くならないか。
+- `i2` 画像・データ量: 追加する画像や表示件数が、画面の読み込み時間を延ばさないか。
+- `i3` ピーク時の負荷: 利用が集中する時間帯の流量で、サーバや連携先に過度な負荷がかからないか。
+- `i4` 共通部品への影響: 改修する部品・API を使う他画面にも、性能の悪化が波及しないか。
 
 ## 必須の項目
 

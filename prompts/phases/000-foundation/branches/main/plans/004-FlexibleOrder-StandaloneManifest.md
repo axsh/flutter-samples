@@ -386,9 +386,9 @@ None.
 
 | 試験名 | 想定 | レッド記録 |
 | :--- | :--- | :--- |
-| `check_requirement_change_lanes.sh`（現行の manifest に対して） | 新しい rule 9 件がすべて失敗する | （実装時に記録） |
-| 自己試験の新しい壊し方 19 件 | 現行の検査が直る前は、`rule=` の行が出ずに失敗する | （実装時に記録） |
-| `deploy-read-instruction` | 現行の manifest では、読む指示の文が無いので失敗する | （実装時に記録） |
+| `check_requirement_change_lanes.sh`（現行の manifest に対して） | 新しい rule 9 件がすべて失敗する | 検査を直したあと manifest を直す前に流すと、`rc_lanes_check_failed count=107` で終了コード 1 になった。落ちた rule は `soft-order`（10 件）、`change-prior`（7 件）、`handoff-note`（11 件）、`user-override`（3 件）、`bare-reference`（7 件）、`read-first`（7 件）、`viewpoint-defined`（26 件）、`viewpoint-sync`（8 件）、`status-gloss`（7 件）、`proceed-log-guide`（7 件）で、9 件の rule がすべて含まれた（`viewpoint-defined` と `viewpoint-sync` は 2 つの rule に分かれる）。既存の rule は落ちなかった |
+| 自己試験の新しい壊し方 19 件 | 現行の検査が直る前は、`rule=` の行が出ずに失敗する | 健全な状態の検査が、manifest を直す前は失敗するため、自己試験は最初の `healthy repository` で終了する（壊し方に進めない）。manifest を直した後に流し、19 件がすべて期待の rule で落ちることを確かめた |
+| `deploy-read-instruction` | 現行の manifest では、読む指示の文が無いので失敗する | manifest を直す前は、配布物に読む指示の文（`共通の決まり（…）` の形）が無いので、この確認は成立しない（自己試験が `healthy repository` で先に止まる）。manifest を直した後は通る |
 
 ### 単体で読めるかの読み合わせ（OB1、検証シナリオ 5）
 
@@ -417,3 +417,23 @@ Verification の後に、`.cursor/rules/testing-rules.mdc` の §9 に従って�
 ## Documentation
 
 更新する `prompts/specifications` の文書は無い。
+
+### 総合判定結果
+
+#### テスト結果サマリ
+
+| 項目 | 結果 |
+| :--- | :--- |
+| `./scripts/process/build.sh` | `Build pipeline PASSED` |
+| 要件変更の検査 | `rc_lanes_check_ok` |
+| 自己試験（`check_requirement_change_lanes_test.sh`） | `PASS:` が 70 行（既存 50 + 新規 20）、`ALL requirement-change lanes check self-tests passed` |
+
+#### チェック項目の結果
+
+* 既存の 49 件の壊し方は、`drop-viewpoint` の 1 件を直した以外は、変えずに通った。
+* 新しい rule 9 件は、壊し方 19 件と配布物の確認 1 件で固定した。
+* 配布物の確認は、実際の `tt prompt deploy --target claude-code --tags rc-ui-review` の出力を読んだ。
+
+#### 判定理由
+
+仕様 004 の要件のうち、文面と検査で固定できるもの（RA1〜RA7、RB1〜RB5）は、自動の検査で確かめた。Kanban 上の動作（検証シナリオ 1〜4）と、読み合わせ（OB1）は、再現手順のレポートと受け入れで確かめる。

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for check_requirement_change_lanes.sh (spec 000, 001, 002, and 003).
+# Self-test for check_requirement_change_lanes.sh (spec 000, 001, 002, 003, and 004).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -198,10 +198,12 @@ PY'
 expect_fail_rule drop-viewpoint viewpoint-coverage \
   'python3 - <<'"'"'PY'"'"'
 from pathlib import Path
+import re
 p = Path("prompts/manifest/code_content/capabilities/rc-target-fit-proceed.md")
 text = p.read_text(encoding="utf-8")
-text = text.replace("- `a3`\n", "", 1)
-p.write_text(text, encoding="utf-8")
+text2 = re.sub(r"(?m)^- `a3`.*\n", "", text, count=1)
+assert text2 != text
+p.write_text(text2, encoding="utf-8")
 PY'
 
 expect_fail_rule agreement-wrong proceed-sections \
@@ -634,6 +636,129 @@ text = text.replace("了承をいただき、かつ「工程を進める案内�
 assert "工程を進める案内" not in text.split("### 次にお願いすること", 1)[1].split("## 決定ログ", 1)[0]
 p.write_text(text, encoding="utf-8")
 PY'
+
+# --- spec 004 ---
+# Helper used by the spec 004 cases below: replace text in a manifest file, failing loudly
+# when the old text is absent so a drifting manifest cannot make a case pass vacuously.
+REPLACE_PY='
+import sys
+from pathlib import Path
+rel, mode = sys.argv[1], sys.argv[4]
+# "@BT@" stands for a backtick, which cannot be written inside the eval-ed case strings.
+old = sys.argv[2].replace("@BT@", chr(96))
+new = sys.argv[3].replace("@BT@", chr(96))
+p = Path(rel)
+text = p.read_text(encoding="utf-8")
+assert old in text, "old text not found: " + old
+text = text.replace(old, new) if mode == "all" else text.replace(old, new, 1)
+p.write_text(text, encoding="utf-8")
+'
+CAPS="prompts/manifest/code_content/capabilities"
+NAVP="prompts/manifest/code_content/policies/rc-navigator.md"
+replace_in() {
+  # replace_in <file> <old> <new> [all]
+  "${PYTHON_BIN}" -c "${REPLACE_PY}" "$1" "$2" "$3" "${4:-one}"
+}
+
+expect_fail_rule soft-hard-stop soft-order \
+  'replace_in "${CAPS}/rc-common.md" "作業を止めない" "作業しない"'
+
+expect_fail_rule soft-stage-prereq soft-order \
+  'replace_in "${CAPS}/rc-kpi.md" "が @BT@done@BT@ だと望ましい。" "が @BT@done@BT@ であること。"'
+
+expect_fail_rule soft-nav-order soft-order \
+  'replace_in "${NAVP}" "強制ではない" "強制である"'
+
+expect_fail_rule change-drop-section change-prior \
+  'replace_in "${CAPS}/rc-common.md" "## 前の工程の内容を変える依頼" "## 前の工程"'
+
+expect_fail_rule change-table-wrong change-prior \
+  'replace_in "${CAPS}/rc-common.md" "| 要件登録 | 要件の整理を相談する |" "| 要件登録 | 違う |"'
+
+expect_fail_rule change-ui-review-ref change-prior \
+  'replace_in "${CAPS}/rc-ui-review.md" "前の工程の内容を変える依頼" "別の依頼" all'
+
+expect_fail_rule handoff-drop-format handoff-note \
+  'replace_in "${CAPS}/rc-common.md" "handoffs" "notes" all'
+
+expect_fail_rule handoff-drop-stage handoff-note \
+  'replace_in "${CAPS}/rc-perf.md" "申し送り" "メモ" all'
+
+expect_fail_rule override-drop user-override \
+  'replace_in "${CAPS}/rc-common.md" "断らない" "断る" all'
+
+expect_fail_rule bare-macro bare-reference \
+  'printf "\n{{capability:rc-common}}\n" >> "${CAPS}/rc-intake.md"'
+
+expect_fail_rule read-first-drop-heading read-first \
+  'replace_in "${CAPS}/rc-kpi.md" "## 先に読むもの" "## 読むもの"'
+
+expect_fail_rule read-first-drop-viewpoints read-first \
+  'replace_in "${CAPS}/rc-perf.md" "{{capability:rc-perf-viewpoints}}" "rc-perf-viewpoints" all'
+
+expect_fail_rule viewpoint-undefined viewpoint-defined \
+  '"${PYTHON_BIN}" - <<'"'"'PY'"'"'
+from pathlib import Path
+import re
+p = Path("prompts/manifest/code_content/capabilities/rc-ui-review.md")
+text = p.read_text(encoding="utf-8")
+text2 = re.sub(r"(?m)^- `i1`.*$", "- `i1`", text, count=1)
+assert text2 != text
+p.write_text(text2, encoding="utf-8")
+PY'
+
+expect_fail_rule proceed-viewpoint-undefined viewpoint-defined \
+  '"${PYTHON_BIN}" - <<'"'"'PY'"'"'
+from pathlib import Path
+import re
+p = Path("prompts/manifest/code_content/capabilities/rc-target-fit-proceed.md")
+text = p.read_text(encoding="utf-8")
+text2 = re.sub(r"(?m)^- `a1`.*$", "- `a1`", text, count=1)
+assert text2 != text
+p.write_text(text2, encoding="utf-8")
+PY'
+
+expect_fail_rule viewpoint-sync-drift viewpoint-sync \
+  'replace_in "${CAPS}/rc-perf-viewpoints.md" "画像・データ量" "画像量"'
+
+expect_fail_rule gloss-drop status-gloss \
+  '"${PYTHON_BIN}" - <<'"'"'PY'"'"'
+from pathlib import Path
+import re
+p = Path("prompts/manifest/code_content/capabilities/rc-kpi.md")
+text = p.read_text(encoding="utf-8")
+text2 = re.sub(r"(?m)^`status` の値は.*\n", "", text, count=1)
+assert text2 != text
+p.write_text(text2, encoding="utf-8")
+PY'
+
+expect_fail_rule gloss-altered status-gloss \
+  'replace_in "${CAPS}/rc-kpi.md" "見直しを勧める" "見直す"'
+
+expect_fail_rule proceed-guide-drop proceed-log-guide \
+  'replace_in "${CAPS}/rc-kpi-proceed.md" "## 決定ログの見方" "## 決定ログ"'
+
+expect_fail_rule proceed-guide-path-drop proceed-log-guide \
+  'replace_in "${CAPS}/rc-kpi-proceed.md" "prompts/requirement-change/decision-log.yaml" "決定ログ"'
+
+# Deployed skill must tell the reader to read the shared files, with the target path inside
+# the sentence (a bare path line gives no reason to open it).
+deploy_dir="${workdir}/deploy-read-instruction"
+rm -rf "${deploy_dir}"
+mkdir -p "${deploy_dir}"
+cp -r "${REPO_ROOT}/prompts" "${deploy_dir}/prompts"
+command -v tt >/dev/null 2>&1 || fail "deploy-read-instruction: tt command not found"
+tt prompt deploy --target claude-code --tags rc-ui-review --workspace "${deploy_dir}" >/dev/null 2>&1 \
+  || fail "deploy-read-instruction: tt prompt deploy failed"
+deployed="${deploy_dir}/.claude/skills/rc-ui-review/SKILL.md"
+[[ -f "${deployed}" ]] || fail "deploy-read-instruction: deployed skill missing: ${deployed}"
+grep -Eq '共通の決まり（[^）]*\.claude/skills/rc-common/SKILL\.md[^）]*）' "${deployed}" \
+  || fail "deploy-read-instruction: rc-common path not inside the read-first sentence"
+grep -Eq '返信の決まり（[^）]*\.claude/rules/rc-navigator\.md[^）]*）' "${deployed}" \
+  || fail "deploy-read-instruction: rc-navigator path not inside the read-first sentence"
+grep -Eq '観点の定義（[^）]*\.claude/skills/rc-perf-viewpoints/SKILL\.md[^）]*）' "${deployed}" \
+  || fail "deploy-read-instruction: rc-perf-viewpoints path not inside the read-first sentence"
+pass "deploy-read-instruction"
 
 # The baseline section of `tt prompt tags` must not list rc-* entities.
 case_dir="${workdir}/baseline-in-tags-output"

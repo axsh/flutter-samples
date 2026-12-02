@@ -12,15 +12,26 @@ tags:
 ---
 # 進めてよい条件: 要件の構造化
 
+## 決定ログの見方
+
+- 場所: `prompts/requirement-change/decision-log.yaml`（作業ツリーにあるもの。カードのブランチの先頭を読む）。
+- 読む項目:
+  - `stages.<段階の id>.status`: この段階の状態（`needs-human`、`done`、`stale`）。
+  - `stages.<段階の id>.viewpoints.<観点の id>.result`: 観点の結果（`ok`、`concern`、`undeterminable`）。
+  - `stages.<段階の id>.agreement`: 担当者の合意（`decision` と `at`）。
+  - `stages.<段階の id>.artifacts`: 成果物のパス。
+  - `requirement`: 要件の項目。`agreed` に、決まった画面、KPI の数値、測り方、測る期間がある。
+- 段階の id は、この capability の `tags` に書いてある段階である。
+
 ## 前提の段階
 
 なし
 
 ## 観点
 
-- `requirement-what`
-- `requirement-why`
-- `u1`
+- `requirement-what`: どの画面にどんな改修かが具体的か。
+- `requirement-why`: なぜ必要かが書かれているか。
+- `u1`: 目的に対応する KPI が 1 つに定まっているか。定まっていなければ、1 つに絞ることを薦める。現状値の取得はこの段階ではしない。
 
 ## 必須の項目
 

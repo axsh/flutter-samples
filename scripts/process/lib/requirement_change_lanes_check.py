@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate requirement-change Kanban lanes and rc-* ACS entities (spec 000, 001, 002)."""
+"""Validate requirement-change Kanban lanes and rc-* ACS entities (spec 000, 001, 002, 003, 004)."""
 from __future__ import annotations
 
 import argparse
@@ -110,8 +110,18 @@ AGREEMENT = {
 DIALOGUE_HEADING = "担当者とのやり取り"
 DIALOGUE_SUBHEADINGS = ["伝えること", "尋ねること", "次にお願いすること"]
 AGREEMENT_HEADING = "担当者の合意"
-STAGE_HEADINGS = ["前提", "すること", "観点", DIALOGUE_HEADING, "決定ログに書くこと"]
+READ_FIRST_HEADING = "先に読むもの"
+PROCEED_GUIDE_HEADING = "決定ログの見方"
+STAGE_HEADINGS = [
+    READ_FIRST_HEADING,
+    "前提",
+    "すること",
+    "観点",
+    DIALOGUE_HEADING,
+    "決定ログに書くこと",
+]
 PROCEED_HEADINGS = [
+    PROCEED_GUIDE_HEADING,
     "前提の段階",
     "観点",
     "必須の項目",
@@ -178,6 +188,37 @@ TERM_ROW_RE = re.compile(r"^\|\s*`([a-z_]+)`\s*\|\s*(.+?)\s*\|\s*$", re.MULTILIN
 BULLET_ID_RE = re.compile(r"^-\s+`([^`]+)`\s*$", re.MULTILINE)
 BULLET_PLAIN_RE = re.compile(r"^-\s+([A-Za-z0-9_-]+)\s*$", re.MULTILINE)
 LANE_WORD_RE = re.compile(r"(?<![A-Za-z])lane(?![A-Za-z])", re.IGNORECASE)
+
+# --- spec 004: flexible stage order and standalone manifests ---
+DECISION_LOG_PATH = "prompts/requirement-change/decision-log.yaml"
+CHANGE_PRIOR_HEADING = "前の工程の内容を変える依頼"
+HANDOFF_HEADING = "申し送り"
+PREREQ_HEADING = "前提とやり直し"
+STATUS_GLOSS = (
+    "`status` の値は、`needs-human`（担当者のお返事待ち）、`done`（この段階が終わった）、"
+    "`stale`（前の工程が変わったので見直しを勧める）である。"
+    "観点の `result` の値は、`ok`（問題なし）、`concern`（気になる点あり）、"
+    "`undeterminable`（確かめる材料が無く、判定できない）である。"
+)
+PROCEED_READ_KEYS = [
+    "stages.<段階の id>.status",
+    "stages.<段階の id>.viewpoints.<観点の id>.result",
+    "stages.<段階の id>.agreement",
+    "stages.<段階の id>.artifacts",
+    "requirement",
+]
+PERF_VIEWPOINT_IDS = ["i1", "i2", "i3", "i4"]
+STAGES_WITH_PERF_VP = ["rc-perf", "rc-ui-impl", "rc-ui-review"]
+STAGES_WITH_HANDOFF = STAGE_ORDER[:-1]
+STAGES_WITH_CHANGE_PRIOR = STAGE_ORDER[1:]
+STAGES_SOFT_PREREQ = [s for s in STAGE_ORDER if STAGE_REQUIRES[s]]
+BARE_MACRO_RE = re.compile(
+    r"^(?:[-*]\s+)?\{\{(?:capability|policy|procedure):[^}]+\}\}\s*$", re.MULTILINE
+)
+MACRO_CAP_RE = re.compile(r"\{\{capability:([a-z0-9-]+)\}\}")
+MACRO_POLICY_RE = re.compile(r"\{\{policy:([a-z0-9-]+)\}\}")
+VP_BULLET_RE = re.compile(r"^-[ \t]+`([^`]+)`[:：]?[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+MIN_VIEWPOINT_DEF_LEN = 8
 
 
 def lane_action_button(lane: dict) -> dict | None:
@@ -569,6 +610,244 @@ def check_forbidden_word(root: Path, failures: list[str], tpl_rel: str, cap_rel:
             fail(failures, "no-hito", rel, "forbidden-word")
 
 
+def viewpoint_defs(section: str) -> list[tuple[str, str]]:
+    """Return [(viewpoint id, definition text)] from a 観点 section.
+
+    A bullet may be id-only (definition is empty) or carry a definition after
+    an optional colon.
+    """
+    return [(m.group(1), m.group(2)) for m in VP_BULLET_RE.finditer(section)]
+
+
+def cap_rel_path(cap_rel: str, cid: str) -> str:
+    return f"{cap_rel}/{cid}.md"
+
+
+def check_soft_order(
+    root: Path, failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule soft-order: stage order is a recommendation, never a reason to stop work."""
+    if "rc-common" in caps:
+        rel = cap_rel_path(cap_rel, "rc-common")
+        sec = section_body(caps["rc-common"][2], PREREQ_HEADING)
+        if sec is None:
+            fail(failures, "soft-order", rel, f"missing-heading={PREREQ_HEADING}")
+        else:
+            if "作業しない" in sec or "伝えて終わる" in sec:
+                fail(failures, "soft-order", rel, "hard-stop-wording")
+            if "作業を止めない" not in sec:
+                fail(failures, "soft-order", rel, "missing-no-stop")
+    for stage in STAGES_SOFT_PREREQ:
+        if stage not in caps:
+            continue
+        rel = cap_rel_path(cap_rel, stage)
+        sec = section_body(caps[stage][2], "前提")
+        if sec is not None and "望ましい" not in sec:
+            fail(failures, "soft-order", rel, "prereq-not-soft")
+    nav = root / NAVIGATOR_REL
+    parsed = parse_capability(nav) if nav.is_file() else None
+    if parsed is not None:
+        body = parsed[1]
+        if "強制ではない" not in body:
+            fail(failures, "soft-order", NAVIGATOR_REL, "missing-not-enforced")
+        motion = section_body(body, "カードの動き方") or ""
+        if "依頼された作業" not in motion:
+            fail(failures, "soft-order", NAVIGATOR_REL, "nav-order-not-soft")
+
+
+def parse_return_table(section: str) -> list[tuple[str, str, str]]:
+    """Parse rows | 変えたい内容 | 戻し先の工程 | ボタン | from a section body."""
+    rows: list[tuple[str, str, str]] = []
+    for line in section.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        parts = [p.strip() for p in s.strip("|").split("|")]
+        if len(parts) != 3:
+            continue
+        if parts[0] == "変えたい内容" or parts[0].startswith(":") or parts[0] == "---":
+            continue
+        rows.append((parts[0], parts[1], parts[2]))
+    return rows
+
+
+def check_change_prior(
+    failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule change-prior: upstream changes are sent back, not rewritten downstream."""
+    if "rc-common" in caps:
+        rel = cap_rel_path(cap_rel, "rc-common")
+        sec = section_body(caps["rc-common"][2], CHANGE_PRIOR_HEADING)
+        if sec is None:
+            fail(failures, "change-prior", rel, f"missing-heading={CHANGE_PRIOR_HEADING}")
+        else:
+            for word in ("書き換えない", "戻し先", "カードの説明", "`stale` にしない"):
+                if word not in sec:
+                    fail(failures, "change-prior", rel, f"missing-word={word}")
+            rows = parse_return_table(sec)
+            if len(rows) != 5:
+                fail(failures, "change-prior", rel, f"return-table-rows want=5 got={len(rows)}")
+            valid = set(zip(LANE_TITLES, BUTTON_LABELS))
+            for i, (_what, stage_name, button) in enumerate(rows):
+                if (stage_name, button) not in valid:
+                    fail(failures, "change-prior", rel, f"return-table-row[{i}]")
+    for stage in STAGES_WITH_CHANGE_PRIOR:
+        if stage not in caps:
+            continue
+        if CHANGE_PRIOR_HEADING not in caps[stage][2]:
+            fail(
+                failures,
+                "change-prior",
+                cap_rel_path(cap_rel, stage),
+                "missing-change-prior-ref",
+            )
+
+
+def check_handoff_note(
+    failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule handoff-note: later-stage considerations are left as handoffs."""
+    if "rc-common" in caps:
+        rel = cap_rel_path(cap_rel, "rc-common")
+        body = caps["rc-common"][2]
+        for word in ("handoffs", "for:", "from:", "note:", "date:"):
+            if word not in body:
+                fail(failures, "handoff-note", rel, f"missing-word={word}")
+        if HANDOFF_HEADING not in headings_present(body):
+            fail(failures, "handoff-note", rel, f"missing-heading={HANDOFF_HEADING}")
+    for stage in STAGES_WITH_HANDOFF:
+        if stage not in caps:
+            continue
+        if HANDOFF_HEADING not in caps[stage][2]:
+            fail(failures, "handoff-note", cap_rel_path(cap_rel, stage), "missing-handoff-ref")
+
+
+def check_user_override(
+    failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule user-override: the owner may proceed on their own judgment."""
+    if "rc-common" not in caps:
+        return
+    rel = cap_rel_path(cap_rel, "rc-common")
+    sec = section_body(caps["rc-common"][2], ADVANCE_GATE_HEADING) or ""
+    for word in ("自分の判断で進める", "断らない", "`done` にしたり"):
+        if word not in sec:
+            fail(failures, "user-override", rel, f"missing-word={word}")
+
+
+def check_bare_reference(
+    root: Path, failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule bare-reference: a macro must sit inside a sentence that says why to read it."""
+    targets = [(cap_rel_path(cap_rel, cid), body) for cid, (_p, _m, body) in caps.items()]
+    nav = root / NAVIGATOR_REL
+    parsed = parse_capability(nav) if nav.is_file() else None
+    if parsed is not None:
+        targets.append((NAVIGATOR_REL, parsed[1]))
+    for rel, body in targets:
+        if BARE_MACRO_RE.search(body):
+            fail(failures, "bare-reference", rel, "bare-macro-line")
+
+
+def check_read_first(
+    failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule read-first: each stage tells the reader what to read first, and why."""
+    for stage in STAGE_ORDER:
+        if stage not in caps:
+            continue
+        rel = cap_rel_path(cap_rel, stage)
+        _p, meta, body = caps[stage]
+        sec = section_body(body, READ_FIRST_HEADING)
+        if sec is None:
+            fail(failures, "read-first", rel, f"missing-heading={READ_FIRST_HEADING}")
+            continue
+        wants = ["{{capability:rc-common}}", "{{policy:rc-navigator}}"]
+        if stage in STAGES_WITH_PERF_VP:
+            wants.append("{{capability:rc-perf-viewpoints}}")
+        for macro in wants:
+            if macro not in sec:
+                fail(failures, "read-first", rel, f"missing-ref={macro}")
+        uses = normalize_tags(meta.get("uses_capabilities"))
+        for cid in MACRO_CAP_RE.findall(sec):
+            if cid not in uses:
+                fail(failures, "read-first", rel, f"missing-uses={cid}")
+
+
+def check_viewpoint_defs(
+    failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rules viewpoint-defined and viewpoint-sync: definitions live in the same file."""
+    perf_labels: dict[str, str] = {}
+    if "rc-perf-viewpoints" in caps:
+        sec = section_body(caps["rc-perf-viewpoints"][2], "観点") or ""
+        for vid, text in viewpoint_defs(sec):
+            perf_labels[vid] = re.split(r"[:：]", text, maxsplit=1)[0].strip()
+    for stage in STAGE_ORDER:
+        rel = cap_rel_path(cap_rel, stage)
+        prel = cap_rel_path(cap_rel, f"{stage}-proceed")
+        stage_defs: dict[str, str] = {}
+        if stage in caps:
+            sec = section_body(caps[stage][2], "観点") or ""
+            defs = viewpoint_defs(sec)
+            if [v for v, _t in defs] != STAGE_VIEWPOINTS[stage]:
+                fail(
+                    failures,
+                    "viewpoint-defined",
+                    rel,
+                    f"viewpoints want={STAGE_VIEWPOINTS[stage]} got={[v for v, _t in defs]}",
+                )
+            for vid, text in defs:
+                stage_defs[vid] = text
+                if len(text) < MIN_VIEWPOINT_DEF_LEN:
+                    fail(failures, "viewpoint-defined", rel, f"missing-definition={vid}")
+        proceed_id = f"{stage}-proceed"
+        if proceed_id in caps:
+            sec = section_body(caps[proceed_id][2], "観点") or ""
+            for vid, text in viewpoint_defs(sec):
+                if len(text) < MIN_VIEWPOINT_DEF_LEN:
+                    fail(failures, "viewpoint-defined", prel, f"missing-definition={vid}")
+                elif vid in stage_defs and stage_defs[vid] != text:
+                    fail(failures, "viewpoint-sync", prel, f"definition-differs={vid}")
+        for vid, text in stage_defs.items():
+            label = perf_labels.get(vid)
+            if vid in PERF_VIEWPOINT_IDS and label and label not in text:
+                fail(failures, "viewpoint-sync", rel, f"label-missing={vid}")
+
+
+def check_status_gloss(
+    failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule status-gloss: every stage explains the status and result values once."""
+    for stage in STAGE_ORDER:
+        if stage not in caps:
+            continue
+        sec = section_body(caps[stage][2], "決定ログに書くこと") or ""
+        lines = [ln.strip() for ln in sec.splitlines() if ln.strip()]
+        if not lines or lines[0] != STATUS_GLOSS:
+            fail(failures, "status-gloss", cap_rel_path(cap_rel, stage), "gloss-missing-or-altered")
+
+
+def check_proceed_log_guide(
+    failures: list[str], cap_rel: str, caps: dict[str, tuple[Path, dict, str]]
+) -> None:
+    """Rule proceed-log-guide: proceed capabilities say where and what to read."""
+    for stage in STAGE_ORDER:
+        proceed_id = f"{stage}-proceed"
+        if proceed_id not in caps:
+            continue
+        rel = cap_rel_path(cap_rel, proceed_id)
+        sec = section_body(caps[proceed_id][2], PROCEED_GUIDE_HEADING)
+        if sec is None:
+            fail(failures, "proceed-log-guide", rel, f"missing-heading={PROCEED_GUIDE_HEADING}")
+            continue
+        if DECISION_LOG_PATH not in sec:
+            fail(failures, "proceed-log-guide", rel, "missing-path")
+        for key in PROCEED_READ_KEYS:
+            if key not in sec:
+                fail(failures, "proceed-log-guide", rel, f"missing-key={key}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True)
@@ -687,6 +966,15 @@ def main() -> int:
     check_lane_events(failures, tpl_rel, lanes)
     check_button_text(root, failures, tpl_rel, cap_rel, caps, lanes)
     check_stage_table(root, failures)
+    check_soft_order(root, failures, cap_rel, caps)
+    check_change_prior(failures, cap_rel, caps)
+    check_handoff_note(failures, cap_rel, caps)
+    check_user_override(failures, cap_rel, caps)
+    check_bare_reference(root, failures, cap_rel, caps)
+    check_read_first(failures, cap_rel, caps)
+    check_viewpoint_defs(failures, cap_rel, caps)
+    check_status_gloss(failures, cap_rel, caps)
+    check_proceed_log_guide(failures, cap_rel, caps)
 
     # lane-stage / lane-proceed / stage-order (skills come from laneEvents)
     seen_stages: list[str] = []
@@ -955,10 +1243,11 @@ def main() -> int:
         vp_sec = section_body(body, "観点")
         vp_ids: list[str] = []
         if vp_sec is not None:
-            if re.search(r"(?m)^\s*なし\s*$", vp_sec) and not bullet_ids(vp_sec):
+            defs = viewpoint_defs(vp_sec)
+            if re.search(r"(?m)^\s*なし\s*$", vp_sec) and not defs:
                 vp_ids = []
             else:
-                vp_ids = bullet_ids(vp_sec)
+                vp_ids = [vid for vid, _text in defs]
         if vp_ids != STAGE_VIEWPOINTS[stage]:
             fail(
                 failures,
@@ -982,17 +1271,11 @@ def main() -> int:
                 f"viewpoint-unassigned={vp}",
             )
 
-    # each viewpoint id must appear in stage body or rc-perf-viewpoints for i*
-    perf_body = ""
-    if "rc-perf-viewpoints" in caps:
-        perf_body = caps["rc-perf-viewpoints"][2]
+    # each viewpoint id must appear in the stage's own body (spec 004: no fallback)
     for stage, vps in STAGE_VIEWPOINTS.items():
         stage_body = caps[stage][2] if stage in caps else ""
         for vp in vps:
-            haystacks = [stage_body]
-            if vp.startswith("i"):
-                haystacks.append(perf_body)
-            if not any(vp in h for h in haystacks):
+            if vp not in stage_body:
                 fail(
                     failures,
                     "viewpoint-coverage",
