@@ -1,4 +1,6 @@
 version: 1
+# CreateBoard picker initial selection. requirement-change is the decomposed workflow.
+default: requirement-change
 templates:
   general-task:
     title: General task
@@ -31,6 +33,16 @@ templates:
   # requirement-change: 作成済みのボードは、この YAML を変えても書き換わらない。
   # 作成済みのボードを直すときは、レーン設定の Register Skills で、下の laneEvents と同じ
   # buttonLabel・description・visibility・skills を入れる。
+  # Guided の工程バーは extensions.processBar で親子を出す。parent は書かない。
+  # 親名はそのレーンの title。子は children に書く。3 つの確認項目は実レーンのまま残し、
+  # 要件登録の children に同じ title を書く。子レーン自身には processBar を置かない。
+  # 子が無い親は processBar: {} とする。全レーンに extensions.whatToDo を置く。
+  # 直下キーは whatToDo と processBar。
+  # extensions は object。書き方は別リポジトリ kanban-demo の
+  # docs/guided-layout-lane-settings.md を読む。このパスは Flutter Samples ルートからの
+  # 相対パスではなく、kanban-demo ルートからの相対パスである。
+  # 本ファイル自身の場所は、Flutter Samples ルートから見て
+  # .kotoshiro/kanban/lane_templates.yaml である。
   requirement-change:
     title: Requirement change (decomposed)
     description: Seven-lane workflow for light requirement changes. Each lane runs one stage; acsTags name the stage.
@@ -50,6 +62,28 @@ templates:
           - type: completion
             skills: [rc-intake-proceed]
         nextLane: 目的と改修対象の照合
+        extensions:
+          whatToDo:
+            inputs:
+              - 目的・目指す状態
+              - 解決したい課題
+              - 具体のビジネス要件
+            aiChecks:
+              requirement:
+                - どの画面に、どのような改修をするか
+                - なぜ、その改修が必要か
+              implementation:
+                - 目的と改修内容が合っているか
+                - 改修による性能面の懸念がないか
+                - 改修後のKPIが明確か
+            outputs:
+              - 確認観点ごとの確認結果
+              - 変更後の画面の試作
+          processBar:
+            children:
+              - 目的と改修対象の照合
+              - KPIと測定の確定
+              - 性能リスクの見積もり
       - title: 目的と改修対象の照合
         allowCardCreate: false
         codingAgent: claude-code
@@ -65,6 +99,22 @@ templates:
           - type: completion
             skills: [rc-target-fit-proceed]
         nextLane: KPIと測定の確定
+        extensions:
+          whatToDo:
+            inputs:
+              - 整理済みの改修目的
+              - 変えたい画面と内容
+              - 目的に対応する成果の指標
+            aiChecks:
+              requirement:
+                - 目的の指標を、改修する画面で動かせるか
+                - その画面を使う方が十分にいるか
+                - お客さまが多く離れている場所を、先に直すべきではないか
+              implementation:
+                - 画面の利用状況が、手元の情報で分かるか
+            outputs:
+              - 改修する画面の決定
+              - 確認観点ごとの確認結果
       - title: KPIと測定の確定
         allowCardCreate: false
         codingAgent: claude-code
@@ -80,6 +130,22 @@ templates:
           - type: completion
             skills: [rc-kpi-proceed]
         nextLane: 性能リスクの見積もり
+        extensions:
+          whatToDo:
+            inputs:
+              - 改修の目的
+              - 決まった改修画面
+              - 測りたい成果の指標
+            aiChecks:
+              requirement:
+                - 改修前の数値が分かるか
+                - 目標の水準が無理のない範囲か
+              implementation:
+                - どのデータで、いつからいつまで測るかが決まっているか
+                - 目的への効果を後から確かめられるか
+            outputs:
+              - 現在の数値、目標、測り方、測る期間
+              - 確認観点ごとの確認結果
       - title: 性能リスクの見積もり
         allowCardCreate: false
         codingAgent: claude-code
@@ -95,6 +161,22 @@ templates:
           - type: completion
             skills: [rc-perf-proceed]
         nextLane: UI実装
+        extensions:
+          whatToDo:
+            inputs:
+              - 決まった改修画面
+              - 改修の内容
+            aiChecks:
+              requirement:
+                - 心配な点があるとき、このまま進めるか見直すかが分かるか
+              implementation:
+                - 画面の呼び出しや取得量が増えて、表示が遅くならないか
+                - 画像や表示件数が読み込みを延ばさないか
+                - 利用が集中する時間に、過度な負荷がかからないか
+                - 同じ部品を使うほかの画面にも影響しないか
+            outputs:
+              - 表示の速さへの影響の見積もり
+              - 心配な点と、避ける方法の案
       - title: UI実装
         allowCardCreate: false
         codingAgent: claude-code
@@ -110,6 +192,23 @@ templates:
           - type: completion
             skills: [rc-ui-impl-proceed]
         nextLane: UIプロトタイプ確認
+        extensions:
+          whatToDo:
+            inputs:
+              - 決まった要件
+              - 改修する画面
+              - 成果の測り方
+              - 表示の速さの見積もり
+            aiChecks:
+              requirement:
+                - 試作画面が、決めた要件を形にしているか
+              implementation:
+                - 作った案で、表示が遅くならないか
+                - 追加した画像や表示件数が、読み込みを延ばさないか
+            outputs:
+              - 変更の案
+              - 試作画面
+          processBar: {}
       - title: UIプロトタイプ確認
         allowCardCreate: false
         codingAgent: claude-code
@@ -125,6 +224,22 @@ templates:
           - type: completion
             skills: [rc-ui-review-proceed]
         nextLane: 検討内容まとめ
+        extensions:
+          whatToDo:
+            inputs:
+              - 試作画面
+              - 直したい点のご要望
+            aiChecks:
+              requirement:
+                - 試作画面が目的に合っているか
+                - ご要望が、前の工程で決めた内容を変えていないか
+              implementation:
+                - 反映したあと、表示が遅くならないか
+                - 画像や表示件数が、読み込みを延ばさないか
+            outputs:
+              - ご要望を反映した試作画面
+              - 試作画面へのご了承
+          processBar: {}
       - title: 検討内容まとめ
         allowCardCreate: false
         codingAgent: claude-code
@@ -139,3 +254,19 @@ templates:
             skills: [rc-summary]
           - type: completion
             skills: [rc-summary-proceed]
+        extensions:
+          whatToDo:
+            inputs:
+              - ここまでに決めた要件
+              - 改修する画面
+              - 成果の測り方
+              - 了承済みの試作画面
+            aiChecks:
+              requirement:
+                - まとめが、目的、改修の内容、成果の測り方と一致しているか
+              implementation:
+                - 開発へ引き継ぐ内容に、観点の結果、残った懸念、測定方法がそろっているか
+            outputs:
+              - 担当者向けのまとめ
+              - 開発への申し送り
+          processBar: {}
