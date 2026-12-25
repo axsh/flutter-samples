@@ -1,0 +1,37 @@
+version: 1
+card_id: "b6063069-119d-4f25-a4ac-03fa7b2109bd"
+requirement:
+  purpose: ""
+  problem: ""
+  business_requirements: []
+  target_screens: []
+  change_summary: ""
+  kpi_name: ""
+stages:
+  rc-intake:
+    status: needs-human
+    viewpoints:
+      requirement-what:
+        result: undeterminable
+        evidence: "カードのタイトルは「test」のみで、本文は未記入。担当者からのコメントは挨拶のみのため、対象画面と改修内容を判定する材料が無い。"
+      requirement-why:
+        result: undeterminable
+        evidence: "改修の目的と困りごとについて、担当者からの入力がまだ無い。"
+      u1:
+        result: undeterminable
+        evidence: "目的が未確定のため、対応する KPI を評価できない。KPI 候補の提示は目的の確認後に行う。"
+    proposals: []
+    agreement: { decision: "", note: "", at: "" }
+    artifacts:
+      check-report: prompts/requirement-change/rc-intake-check-report.md
+    runs:
+      - trigger: first
+        at: "2026-12-25"
+        note: "コメント「こんにちは」を受けて聞き取りを開始。目的と困りごとの 2 点を質問。form_app のソースから画面一覧（Form Samples / Sign in Form / Autofill / Form widgets / Story Generator）を把握し、次の往復で候補として提示できる状態にした。"
+handoffs: []
+agreed:
+  confirmed_target_screens: []
+  kpi_baseline: ""
+  kpi_target: ""
+  measurement_method: ""
+  measurement_period: ""
